@@ -81,13 +81,28 @@ export function checkBookable(date: string, slot: string, nowMs: number = Date.n
   return { ok: true };
 }
 
+/** Urdu and Arabic keyboards type ۰۱۲۳ or ٠١٢٣; turn them into 0123 so the number is understood. */
+export function toAsciiDigits(input: string): string {
+  return input
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}
+
+/** When a visit starts, as a UTC timestamp in milliseconds. */
+export function visitStartMs(date: string, slot: string): number {
+  return Date.parse(`${date}T00:00:00Z`) + slotMinutes(slot) * 60_000 - CLINIC_UTC_OFFSET_MINUTES * 60_000;
+}
+
+/** "Remind me" lead times the admin can pick, in minutes before the visit. */
+export const REMIND_BEFORE_MINUTES = [30, 60, 120, 180, 1440, 2880] as const;
+
 /**
  * Turns what a patient typed into WhatsApp's format (digits only, with country code).
  * "0345 4071872", "03454071872", "+92 345 4071872" and "3454071872" all become "923454071872".
  * Returns null if it doesn't look like a phone number.
  */
 export function normalizePhone(input: string): string | null {
-  const raw = input.trim();
+  const raw = toAsciiDigits(input).trim();
   const digits = raw.replace(/\D/g, '');
   if (!digits) return null;
 

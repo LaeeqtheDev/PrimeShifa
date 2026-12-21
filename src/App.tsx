@@ -91,8 +91,8 @@ export default function App() {
   }, [path, hash]);
 
   if (path.startsWith('/case-studies/')) return <CaseStudy slug={path.slice('/case-studies/'.length)} />;
-  if (path === '/admin') return convexClient ? <Admin /> : <p style={{ padding: 40 }}>Set VITE_CONVEX_URL to use the bookings page.</p>;
-  if (path === '/cancel') return convexClient ? <CancelBooking /> : <p style={{ padding: 40 }}>Online cancelling is not available. Please message us on WhatsApp.</p>;
+  if (path === '/admin') return convexClient ? <Admin /> : <main style={{ padding: 40 }}><h1>Bookings page unavailable</h1><p>Set VITE_CONVEX_URL to use the bookings page.</p></main>;
+  if (path === '/cancel') return convexClient ? <CancelBooking /> : <main style={{ padding: 40 }}><h1>Online cancelling is not available</h1><p>Please message us on WhatsApp.</p></main>;
   if (path === '/privacy') return <Privacy />;
   if (path === '/terms') return <Terms />;
   return (

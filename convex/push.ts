@@ -27,6 +27,25 @@ async function pushAll(ctx: ActionCtx, payload: string): Promise<void> {
   );
 }
 
+/** "Remind me" for one visit. Skips quietly if the booking was cancelled or the reminder was changed or removed since. */
+export const notifyReminder = internalAction({
+  args: { bookingId: v.id('bookings'), remindAt: v.number() },
+  handler: async (ctx, { bookingId, remindAt }): Promise<void> => {
+    const b = await ctx.runQuery(internal.bookings.getInternal, { id: bookingId });
+    if (!b || b.status !== 'confirmed' || b.remindAt !== remindAt || b.remindedAt) return;
+    await pushAll(
+      ctx,
+      JSON.stringify({
+        title: `Reminder: visit at ${b.time}`,
+        body: `${b.name}, ${b.service}${b.address ? `, ${b.address}` : ''}`,
+        tag: 'remind-' + String(bookingId),
+        url: '/admin',
+      }),
+    );
+    await ctx.runMutation(internal.bookings.markReminded, { id: bookingId, remindAt });
+  },
+});
+
 /** Tells the clinic's phone when a patient cancels. */
 export const notifyCancel = internalAction({
   args: { bookingId: v.id('bookings') },
@@ -39,6 +58,7 @@ export const notifyCancel = internalAction({
         title: 'Cancelled by patient: ' + b.name,
         body: `${b.service}, ${formatDateLabel(b.date)} at ${b.time}. The slot is free again.`,
         tag: 'cancel-' + String(bookingId),
+        url: '/admin',
       }),
     );
   },
@@ -59,6 +79,7 @@ export const notifyNewBooking = internalAction({
       title: 'New booking: ' + b.name,
       body: `${b.service}, ${formatDateLabel(b.date)} at ${b.time}`,
       tag: String(bookingId),
+      url: '/admin',
     });
 
     await Promise.all(
