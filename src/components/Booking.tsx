@@ -49,6 +49,7 @@ function BookingSection({
   taken,
   nextSlot,
   patientStatus,
+  awaiting,
   onDate,
   submit,
 }: {
@@ -57,6 +58,8 @@ function BookingSection({
   /** live only: earliest free visit, e.g. "Today, 3:00 PM" */
   nextSlot?: string;
   patientStatus?: MessageStatus;
+  /** the clinic has not contacted the patient yet, so the slot is only held for a few hours */
+  awaiting?: boolean;
   onDate: (date: string) => void;
   submit: (v: Values, guard: Guard) => Promise<SubmitResult>;
 }) {
@@ -312,6 +315,7 @@ function BookingSection({
                   {patientStatus === 'sent' ? b.ok.sent : b.ok.note}
                 </p>
               )}
+              {mode === 'live' && awaiting && <p className="success-note">{b.ok.holdNote}</p>}
 
               <div className="success-actions">
                 <a
@@ -494,7 +498,7 @@ function LiveBooking() {
 
   const taken = (useQuery(api.bookings.takenSlots, date ? { date } : 'skip') as string[] | undefined) ?? [];
   const status = useQuery(api.bookings.get, bookingId ? { id: bookingId } : 'skip') as
-    | { patientMessage: MessageStatus }
+    | { patientMessage: MessageStatus; awaitingConfirmation?: boolean; status?: string }
     | null
     | undefined;
   const create = useMutation(api.bookings.create);
@@ -564,6 +568,7 @@ function LiveBooking() {
       taken={taken}
       nextSlot={nextSlot}
       patientStatus={status?.patientMessage}
+      awaiting={status?.awaitingConfirmation}
       onDate={setDate}
       submit={submit}
     />

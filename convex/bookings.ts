@@ -3,12 +3,17 @@ import { internal } from './_generated/api';
 import { internalMutation, internalQuery, mutation, query, type QueryCtx } from './_generated/server';
 import { requireSession } from './adminSession';
 import {
+  GLOBAL_BURST_LIMIT,
+  MAX_CREATED_PER_PHONE_PER_HOUR,
+  MAX_UNCONFIRMED_PER_PHONE,
   MAX_UPCOMING_PER_PHONE,
   REMIND_BEFORE_MINUTES,
   SERVICE_NAMES,
   SLOT_CAPACITY,
   checkBookable,
   clinicNow,
+  holdUntilMs,
+  isLive,
   isValidDate,
   normalizePhone,
   slotMinutes,
@@ -42,8 +47,9 @@ export const takenSlots = query({
       .withIndex('by_slot', (q) => q.eq('date', date))
       .collect();
     const counts = new Map<string, number>();
+    const now = Date.now();
     for (const r of rows) {
-      if (r.status === 'confirmed') counts.set(r.time, (counts.get(r.time) ?? 0) + 1);
+      if (isLive(r, now)) counts.set(r.time, (counts.get(r.time) ?? 0) + 1);
     }
     return [...counts].filter(([, n]) => n >= SLOT_CAPACITY).map(([time]) => time);
   },
@@ -117,7 +123,8 @@ export const create = mutation({
       .query('bookings')
       .withIndex('by_slot', (q) => q.eq('date', args.date))
       .collect();
-    const sameSlot = sameDay.filter((b) => b.time === args.time && b.status === 'confirmed');
+    const now = Date.now();
+    const sameSlot = sameDay.filter((b) => b.time === args.time && isLive(b, now));
     if (sameSlot.length >= SLOT_CAPACITY) {
       fail('SLOT_TAKEN', 'Sorry, that time was just booked. Please pick another.', 'time');
     }
@@ -127,17 +134,23 @@ export const create = mutation({
       .query('bookings')
       .withIndex('by_phone', (q) => q.eq('phone', phone))
       .collect();
-    if (mine.filter((b) => b.status === 'confirmed' && b.date >= today).length >= MAX_UPCOMING_PER_PHONE) {
+    const upcoming = mine.filter((b) => isLive(b, now) && b.date >= today);
+    if (upcoming.length >= MAX_UPCOMING_PER_PHONE) {
       fail(
         'LIMIT',
         'You already have several upcoming appointments. Please message us on WhatsApp to change them.',
       );
     }
-
-    // flood control: a burst of bookings is almost never real patients (the per-phone cap is above)
-    const recent = await ctx.db.query('bookings').order('desc').take(20);
-    const burst = recent.filter((b) => b._creationTime > Date.now() - 10 * 60_000);
-    if (burst.length >= 6) {
+    // limits are per phone number, so one person spamming can never stop other patients from booking
+    if (upcoming.filter((b) => !b.verifiedAt && b.holdUntil).length >= MAX_UNCONFIRMED_PER_PHONE) {
+      fail('LIMIT', 'You already have requests waiting for our confirmation. Please wait for our WhatsApp message first.');
+    }
+    if (mine.filter((b) => b._creationTime > now - 3_600_000).length >= MAX_CREATED_PER_PHONE_PER_HOUR) {
+      fail('LIMIT', 'Too many requests from this number. Please try again later or message us on WhatsApp.');
+    }
+    // only a sanity ceiling for the whole site, far above what real patients ever send
+    const recent = await ctx.db.query('bookings').order('desc').take(GLOBAL_BURST_LIMIT + 1);
+    if (recent.filter((b) => b._creationTime > now - 10 * 60_000).length >= GLOBAL_BURST_LIMIT) {
       fail('LIMIT', 'We are getting a lot of requests right now. Please try again in a few minutes or message us on WhatsApp.');
     }
 
@@ -159,6 +172,7 @@ export const create = mutation({
     const remindWhen = remindMin > 0 ? visitStartMs(args.date, args.time) - remindMin * 60_000 : 0;
     const remindAt = remindWhen > Date.now() + 30_000 ? remindWhen : undefined;
 
+    const holdUntil = holdUntilMs(now, args.date, args.time);
     const id = await ctx.db.insert('bookings', {
       ref,
       name,
@@ -170,14 +184,16 @@ export const create = mutation({
       address,
       ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
       notes,
-      consentAt: Date.now(),
+      consentAt: now,
       status: 'confirmed',
+      holdUntil,
       patientMessage: 'pending',
       clinicMessage: 'pending',
       ...(remindAt ? { remindAt } : {}),
     });
 
     if (remindAt) await ctx.scheduler.runAt(remindAt, internal.push.notifyReminder, { bookingId: id, remindAt });
+    await ctx.scheduler.runAt(holdUntil, internal.bookings.expireHold, { id });
     await ctx.scheduler.runAfter(0, internal.notify.sendConfirmations, { bookingId: id });
     await ctx.scheduler.runAfter(0, internal.push.notifyNewBooking, { bookingId: id });
     return { id, ref };
@@ -197,6 +213,9 @@ export const get = query({
       status: b.status,
       ref: b.ref,
       patientMessage: b.patientMessage,
+      /** true until the clinic has contacted the patient; the slot is only held until holdUntil */
+      awaitingConfirmation: b.status === 'confirmed' && !b.verifiedAt && !!b.holdUntil,
+      holdUntil: b.holdUntil,
     };
   },
 });
@@ -206,6 +225,17 @@ export const cancel = internalMutation({
   args: { id: v.id('bookings') },
   handler: async (ctx, { id }) => {
     await ctx.db.patch(id, { status: 'cancelled' });
+  },
+});
+
+/** Scheduled at creation: frees the slot if the clinic never contacted the patient on that number. */
+export const expireHold = internalMutation({
+  args: { id: v.id('bookings') },
+  handler: async (ctx, { id }) => {
+    const b = await ctx.db.get(id);
+    if (!b || b.status !== 'confirmed' || b.verifiedAt || !b.holdUntil || b.holdUntil > Date.now() + 1000) return;
+    await ctx.db.patch(id, { status: 'cancelled', cancelledBy: 'expired', cancelledAt: Date.now() });
+    await ctx.scheduler.runAfter(0, internal.push.notifyExpired, { bookingId: id });
   },
 });
 
@@ -229,8 +259,12 @@ export const setNotifyResult = internalMutation({
 });
 
 /* ---- patient cancel: needs the booking code AND the phone number used to book ---- */
-const CANCEL_MAX_FAILS = 5;
-const CANCEL_LOCK_MS = 15 * 60_000;
+// A wrong code costs a guess at one of ~1 billion codes, so 10 tries then a short pause is plenty against
+// guessing, and a stranger typing someone's number can only delay them by two minutes, never lock them out.
+const CANCEL_MAX_FAILS = 10;
+const CANCEL_LOCK_MS = 2 * 60_000;
+/** Wrong tries older than this no longer count. */
+const CANCEL_FAIL_WINDOW_MS = 10 * 60_000;
 
 type CancelResult =
   | { ok: true; already: boolean; service: string; date: string; time: string }
@@ -257,15 +291,20 @@ export const cancelByPatient = mutation({
       return {
         ok: false,
         code: 'LOCKED',
-        message: `Too many wrong tries. Please wait ${Math.ceil((lock.lockedUntil - Date.now()) / 60000)} minutes, or call or message us.`,
+        message: `Too many wrong tries. Please wait ${Math.ceil((lock.lockedUntil - Date.now()) / 60000)} minute(s), or call or message us.`,
       };
     }
 
     const b = await ctx.db.query('bookings').withIndex('by_ref', (q) => q.eq('ref', code)).first();
     // same answer for "no such code" and "wrong phone", so codes can't be guessed
     if (!b || b.phone !== num) {
-      const fails = (lock?.fails ?? 0) + 1;
-      const patch = fails >= CANCEL_MAX_FAILS ? { fails: 0, lockedUntil: Date.now() + CANCEL_LOCK_MS } : { fails, lockedUntil: 0 };
+      const nowMs = Date.now();
+      const recentFails = lock && nowMs - (lock.lastFailAt ?? 0) < CANCEL_FAIL_WINDOW_MS ? lock.fails : 0;
+      const fails = recentFails + 1;
+      const patch =
+        fails >= CANCEL_MAX_FAILS
+          ? { fails: 0, lockedUntil: nowMs + CANCEL_LOCK_MS, lastFailAt: nowMs }
+          : { fails, lockedUntil: 0, lastFailAt: nowMs };
       if (lock) await ctx.db.patch(lock._id, patch);
       else await ctx.db.insert('cancelFails', { phone: num, ...patch });
       return notFound;
@@ -311,6 +350,8 @@ export const adminList = query({
       status: b.status,
       cancelledBy: b.cancelledBy,
       confirmSentAt: b.confirmSentAt,
+      verifiedAt: b.verifiedAt,
+      holdUntil: b.holdUntil,
       remindAt: b.remindAt,
       remindedAt: b.remindedAt,
       created: b._creationTime,
@@ -335,7 +376,12 @@ export const adminMarkConfirmed = mutation({
     await requireSession(ctx, token);
     const b = await ctx.db.get(id);
     if (!b) fail('NOT_FOUND', 'Booking not found.');
-    await ctx.db.patch(id, { confirmSentAt: Date.now() });
+    const now = Date.now();
+    // contacting the patient on the booked number is the phone check: from here the slot is held for good
+    await ctx.db.patch(id, {
+      confirmSentAt: now,
+      ...(b.status === 'confirmed' && !b.verifiedAt ? { verifiedAt: now } : {}),
+    });
   },
 });
 

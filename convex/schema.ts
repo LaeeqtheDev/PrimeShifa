@@ -33,8 +33,12 @@ export default defineSchema({
     messageError: v.optional(v.string()),
     /** short code the patient uses to cancel, e.g. K7M2QX */
     ref: v.optional(v.string()),
-    cancelledBy: v.optional(v.union(v.literal('patient'), v.literal('clinic'))),
+    cancelledBy: v.optional(v.union(v.literal('patient'), v.literal('clinic'), v.literal('expired'))),
     cancelledAt: v.optional(v.number()),
+    /** when the clinic contacted the patient on this number; until then the booking only holds its slot until holdUntil */
+    verifiedAt: v.optional(v.number()),
+    /** when an unconfirmed request releases its slot (absent on older bookings, which never expire) */
+    holdUntil: v.optional(v.number()),
     /** when the clinic pressed "Confirm on WhatsApp" to message the patient */
     confirmSentAt: v.optional(v.number()),
     /** when the admin phone should remind the clinic about this visit, and when that reminder went out */
@@ -50,7 +54,7 @@ export default defineSchema({
   adminSessions: defineTable({ token: v.string(), expires: v.number() }).index('by_token', ['token']),
   /** Failed-login counter and lockout (single row). */
   /** Wrong booking-code attempts per phone number on the cancel page. */
-  cancelFails: defineTable({ phone: v.string(), fails: v.number(), lockedUntil: v.number() }).index('by_phone', ['phone']),
+  cancelFails: defineTable({ phone: v.string(), fails: v.number(), lockedUntil: v.number(), lastFailAt: v.optional(v.number()) }).index('by_phone', ['phone']),
   adminLock: defineTable({ fails: v.number(), lockedUntil: v.number() }),
 
   /** Clinic settings (single row): how long before every visit to send a reminder, 0 = off. */
