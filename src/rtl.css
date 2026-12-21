@@ -1,0 +1,53 @@
+/* Language switch + Urdu (right-to-left) adjustments. English layout is untouched. */
+.lang-switch { cursor: pointer; border: 1.5px solid rgba(255,255,255,.55); background: transparent; color: #fff; border-radius: 100px; padding: 8px 18px; font: inherit; font-size: 15px; line-height: 1.4; margin-right: 12px; transition: background .2s, color .2s; }
+.lang-switch:hover { background: #fff; color: #023047; }
+.legal-header-inner .lang-switch { margin: 0 12px 0 auto; padding: 6px 14px; }
+.header-btn { display: flex; align-items: center; }
+@media (max-width: 991px) { .lang-switch { border-color: #023047; color: #023047; margin: 0 12px 0 0; } }
+
+html:lang(ur) body, html:lang(ur) button, html:lang(ur) input, html:lang(ur) select, html:lang(ur) textarea {
+  font-family: 'Noto Nastaliq Urdu Variable', 'Noto Nastaliq Urdu', serif;
+}
+html:lang(ur) body { line-height: 2.1; }
+html:lang(ur) h1, html:lang(ur) h2, html:lang(ur) h3, html:lang(ur) h4 { font-family: 'Noto Nastaliq Urdu Variable', serif; line-height: 1.8em; letter-spacing: 0; text-transform: none; }
+html:lang(ur) .eyebrow, html:lang(ur) .btn-default, html:lang(ur) .footer-links h3 { letter-spacing: 0; text-transform: none; }
+html:lang(ur) .legal-body { font-family: 'Sora Variable', sans-serif; }
+html:lang(ur) .legal-body h1, html:lang(ur) .legal-body h2 { font-family: 'Marcellus', serif; }
+html:lang(ur) .lang-switch { font-family: 'Sora Variable', sans-serif; }
+html:lang(en) .lang-switch { font-family: 'Noto Nastaliq Urdu Variable', 'Sora Variable', sans-serif; }
+.legal-ur-note { margin: 0 0 18px; padding: 12px 16px; border-radius: 12px; background: #fff1e6; color: #5a2a05; font-family: 'Noto Nastaliq Urdu Variable', serif; line-height: 2; }
+
+html[dir='rtl'] { direction: rtl; }
+html[dir='rtl'] .lang-switch, html[dir='rtl'] .legal-header-inner .lang-switch { margin: 0 0 0 12px; }
+html[dir='rtl'] .legal-header-inner .lang-switch { margin: 0 auto 0 12px; }
+html[dir='rtl'] .container, html[dir='rtl'] .container * { text-align: start; }
+html[dir='rtl'] .split-char { display: inline; }
+html[dir='rtl'] .faq-item summary { padding: 20px 0 20px 28px; }
+html[dir='rtl'] .faq-item summary::after { right: auto; left: 0; }
+html[dir='rtl'] .accordion-button { text-align: right; }
+html[dir='rtl'] .section-title, html[dir='rtl'] .hero-content { text-align: right; }
+html[dir='rtl'] .urgency-pill, html[dir='rtl'] .form-group label { text-align: right; }
+html[dir='rtl'] [dir='ltr'], html[dir='rtl'] input[type='tel'], html[dir='rtl'] input[type='email'] { text-align: left; }
+
+/* Mirror the original layout for right-to-left */
+html[dir='rtl'] .qt-image { right: auto; left: 0; background-position: left center; }
+html[dir='rtl'] .qt-image::before { left: auto; right: 0; border-radius: 0 0 0 200px; }
+html[dir='rtl'] .qt-image::after { left: auto; right: 8%; }
+html[dir='rtl'] .check-list li { padding-left: 0; padding-right: 30px; }
+html[dir='rtl'] .check-list li::before { left: auto; right: 0; }
+html[dir='rtl'] .how-images { margin-left: 0; margin-right: calc((min(100vw, 1255px) - 100vw) / 2 - 15px); }
+html[dir='rtl'] .how-image-1, html[dir='rtl'] .how-image-3 { border-radius: 10px 0 0 10px; }
+html[dir='rtl'] .about-image-1 { border-radius: 0 500px 0 0; }
+html[dir='rtl'] .about-image-2 { border-radius: 500px 0 0 0; }
+@media (max-width: 991px) {
+  html[dir='rtl'] .qt-image { left: 0; right: 0; }
+  html[dir='rtl'] .how-images { margin-right: 0; }
+}
+.legal-header-inner { flex-wrap: wrap; }
+.legal-body { overflow-wrap: anywhere; }
+html[dir='rtl'] .about-image-1 { border-radius: 0 500px 0 0; }
+html[dir='rtl'] .about-image-2 { border-radius: 500px 0 0 0; }
+html[dir='rtl'] .about-image-3 { border-radius: 0 0 500px 0; }
+html[dir='rtl'] .about-image-4 { border-radius: 0 0 0 500px; }
+/* phone numbers keep their digit order (0345 …) in right-to-left text */
+html[dir='rtl'] a[href^='tel:'], html[dir='rtl'] .btn-default.has-icon span { direction: ltr; unicode-bidi: isolate; display: inline-flex; align-items: center; gap: 8px; }

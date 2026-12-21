@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+# Add after you have a domain: Sitemap: https://YOURDOMAIN/sitemap.xml
