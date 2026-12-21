@@ -10,7 +10,7 @@ import { Icon } from './ui';
 type Row = {
   id: string; ref?: string; cancelledBy?: 'patient' | 'clinic' | 'expired'; name: string; phone: string; email?: string; service: string; date: string; time: string;
   address?: string; lat?: number; lng?: number; notes?: string; status: 'confirmed' | 'cancelled'; created: number;
-  confirmSentAt?: number; verifiedAt?: number; holdUntil?: number; remindAt?: number; remindedAt?: number;
+  confirmSentAt?: number; cancelNoticeSentAt?: number; verifiedAt?: number; holdUntil?: number; remindAt?: number; remindedAt?: number;
 };
 
 const KEY = 'ps-admin-token';
@@ -31,32 +31,18 @@ function mapLink(b: Row) {
 function mapQuery(b: Row) {
   return typeof b.lat === 'number' && typeof b.lng === 'number' ? `${b.lat},${b.lng}` : `${b.address ?? ''}, Lahore, Pakistan`;
 }
-function MapPeek({ b }: { b: Row }) {
-  const [show, setShow] = useState(false);
+function MapFrame({ b }: { b: Row }) {
   return (
-    <div className="admin-mapbox">
-      <div className="admin-chips">
-        <button type="button" className="admin-chip" onClick={() => setShow((x) => !x)} aria-expanded={show}>
-          <Icon name="map-pin" size={15} />
-          {show ? 'Hide map' : 'Show map'}
-          <Icon name={show ? 'chevron-up' : 'chevron-down'} size={14} />
-        </button>
-        <a className="admin-chip" href={mapLink(b)} target="_blank" rel="noopener noreferrer">
-          <Icon name="external" size={15} />
-          {typeof b.lat === 'number' ? 'Open exact pin in Maps' : 'Open in Maps'}
-        </a>
-      </div>
-      {show && (
-        <iframe
-          title={`Map for ${b.name}`}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          src={`https://maps.google.com/maps?q=${encodeURIComponent(mapQuery(b))}&z=16&output=embed`}
-        />
-      )}
-    </div>
+    <iframe
+      className="bk-map"
+      title={`Map for ${b.name}`}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      src={`https://maps.google.com/maps?q=${encodeURIComponent(mapQuery(b))}&z=16&output=embed`}
+    />
   );
 }
+
 function cancelLink(b: Row) {
   const text =
     `Hello ${b.name}, we are sorry: we had to cancel your ${brand} visit for ${b.service} on ${formatDateLabel(b.date)} at ${b.time}.\n\n` +
@@ -70,10 +56,16 @@ const REMIND_CHOICES: [number, string][] = [[30, '30 min'], [60, '1 hour'], [120
 /** a datetime-local value (clinic time) for a timestamp */
 const toLocalInput = (ms: number) => new Date(ms + 5 * 3600 * 1000).toISOString().slice(0, 16);
 
+/** Short label for the reminder chip. */
+function remindLabel(b: Row) {
+  if (b.remindedAt) return 'Reminded';
+  if (b.remindAt) return new Date(b.remindAt).toLocaleString('en-GB', { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' });
+  return 'Remind';
+}
+
 /** Set, change or remove the "remind me" time for one visit. */
-function ReminderBox({ b, pass }: { b: Row; pass: string }) {
+function ReminderPanel({ b, pass, onDone }: { b: Row; pass: string; onDone: () => void }) {
   const setReminder = useMutation(api.bookings.adminSetReminder);
-  const [open, setOpen] = useState(false);
   const [err, setErr] = useState('');
   const [custom, setCustom] = useState('');
   const start = visitStartMs(b.date, b.time);
@@ -82,54 +74,151 @@ function ReminderBox({ b, pass }: { b: Row; pass: string }) {
     setErr('');
     try {
       await setReminder({ token: pass, id: b.id, ...args });
-      setOpen(false);
       setCustom('');
+      onDone();
     } catch (e) {
       setErr(errText(e, 'Could not set the reminder.'));
     }
   };
-  if (b.status !== 'confirmed' || start < now) return b.remindedAt ? <p className="admin-remind-done"><Icon name="bell" size={14} /> Reminded {clinicStamp(b.remindedAt)}</p> : null;
   return (
-    <div className="admin-remind">
-      <div className="admin-chips">
-        <button type="button" className={`admin-chip ${b.remindAt && !b.remindedAt ? 'is-set' : ''}`} onClick={() => setOpen((x) => !x)} aria-expanded={open}>
-          <Icon name="bell" size={15} />
-          {b.remindedAt ? `Reminded ${clinicStamp(b.remindedAt)}` : b.remindAt ? `Reminder ${clinicStamp(b.remindAt)}` : 'Remind me'}
-          <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} />
-        </button>
+    <div className="bk-panel">
+      <p>Remind me before the visit</p>
+      <div className="bk-chips">
+        {REMIND_CHOICES.map(([m, label]) => {
+          const gone = start - m * 60_000 <= now + 30_000;
+          const on = b.remindAt === start - m * 60_000 && !b.remindedAt;
+          return (
+            <button key={m} type="button" className={`bk-chip ${on ? 'is-set' : ''}`} disabled={gone} aria-pressed={on} onClick={() => void run({ minutesBefore: m })}>
+              {label}
+            </button>
+          );
+        })}
       </div>
-      {open && (
-        <div className="admin-remind-panel">
-          <p>Remind me before the visit:</p>
-          <div className="admin-chips">
-            {REMIND_CHOICES.map(([m, label]) => {
-              const gone = start - m * 60_000 <= now + 30_000;
-              const on = b.remindAt === start - m * 60_000 && !b.remindedAt;
-              return (
-                <button key={m} type="button" className={`admin-chip ${on ? 'is-set' : ''}`} disabled={gone} aria-pressed={on} onClick={() => void run({ minutesBefore: m })}>
-                  {label} before
-                </button>
-              );
-            })}
-          </div>
-          <label className="admin-remind-custom">
-            Or pick an exact time
-            <span>
-              <input type="datetime-local" value={custom} min={toLocalInput(now + 60_000)} max={toLocalInput(start)} onChange={(e) => setCustom(e.target.value)} />
-              <button type="button" className="admin-chip" disabled={!custom} onClick={() => void run({ at: Date.parse(`${custom}:00Z`) - 5 * 3600 * 1000 })}>
-                Set
-              </button>
-            </span>
-          </label>
-          {b.remindAt && !b.remindedAt && (
-            <button type="button" className="admin-chip" onClick={() => void run({})}>
-              <Icon name="x" size={14} /> Remove reminder
+      <label className="bk-custom">
+        Or an exact time
+        <span>
+          <input type="datetime-local" value={custom} min={toLocalInput(now + 60_000)} max={toLocalInput(start)} onChange={(e) => setCustom(e.target.value)} />
+          <button type="button" className="bk-chip" disabled={!custom} onClick={() => void run({ at: Date.parse(`${custom}:00Z`) - 5 * 3600 * 1000 })}>Set</button>
+        </span>
+      </label>
+      {b.remindAt && !b.remindedAt && (
+        <button type="button" className="bk-chip bk-remove" onClick={() => void run({})}><Icon name="x" size={14} /> Remove reminder</button>
+      )}
+      {err && <p className="admin-warn" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+function BookingCard({ b, pass }: { b: Row; pass: string }) {
+  const cancel = useMutation(api.bookings.adminCancel);
+  const markConfirmed = useMutation(api.bookings.adminMarkConfirmed);
+  const markNotified = useMutation(api.bookings.adminMarkCancelNotified);
+  const [panel, setPanel] = useState<'map' | 'remind' | null>(null);
+  const toggle = (p: 'map' | 'remind') => setPanel((x) => (x === p ? null : p));
+  const cancelled = b.status === 'cancelled';
+  const held = !cancelled && !b.verifiedAt && !!b.holdUntil;
+  const tone = cancelled ? 'is-cancelled' : held ? 'is-held' : 'is-ok';
+  const upcoming = !cancelled && visitStartMs(b.date, b.time) > Date.now();
+  const tellPatient = cancelled && b.cancelledBy === 'clinic';
+
+  const onCancel = async () => {
+    if (!window.confirm(`Cancel ${b.name}'s booking? WhatsApp will open with the message ready; you just press Send.`)) return;
+    // open the tab now (inside the click) so the browser doesn't block it
+    const w = window.open('', '_blank');
+    try {
+      await cancel({ token: pass, id: b.id, notified: true });
+      if (w) w.location.href = cancelLink(b);
+    } catch (e) {
+      if (w) w.close();
+      throw e;
+    }
+  };
+
+  return (
+    <article className={`bk ${tone}`}>
+      <header className="bk-head">
+        <div className="bk-when">
+          <b>{b.time}</b>
+          <span>{shortDay(b.date)}</span>
+        </div>
+        {cancelled ? (
+          <em className="bk-pill is-cancelled">{cancelLabel(b.cancelledBy)}</em>
+        ) : held ? (
+          <em className="bk-pill is-held" title="Not confirmed yet. The slot is released automatically if you do not press Confirm on WhatsApp in time.">Held until {bookedAt(b.holdUntil!)}</em>
+        ) : (
+          <em className="bk-pill is-ok"><Icon name="check" size={12} />Confirmed</em>
+        )}
+      </header>
+
+      <div className="bk-body">
+        <h3>{b.name}</h3>
+        <p className="bk-meta">
+          <span>{b.service}</span>
+          {b.ref && <code>{b.ref}</code>}
+        </p>
+        {!cancelled && (
+          <>
+            <p className="bk-addr"><Icon name="map-pin" size={16} /><span>{b.address}</span></p>
+            {b.notes && <p className="bk-notes"><Icon name="note" size={14} /><span>{b.notes}</span></p>}
+          </>
+        )}
+      </div>
+
+      {!cancelled && (
+        <div className="bk-tools">
+          <a className="bk-tool" href={`tel:+${b.phone}`}><Icon name="phone" size={18} /><span>Call</span></a>
+          <button type="button" className={`bk-tool ${panel === 'map' ? 'is-on' : ''}`} onClick={() => toggle('map')} aria-expanded={panel === 'map'}>
+            <Icon name="map-pin" size={18} /><span>Map</span>
+          </button>
+          <a className="bk-tool" href={mapLink(b)} target="_blank" rel="noopener noreferrer">
+            <Icon name="external" size={18} /><span>{typeof b.lat === 'number' ? 'Exact pin' : 'Directions'}</span>
+          </a>
+          {upcoming && (
+            <button type="button" className={`bk-tool ${b.remindAt && !b.remindedAt ? 'is-set' : ''} ${panel === 'remind' ? 'is-on' : ''}`} onClick={() => toggle('remind')} aria-expanded={panel === 'remind'}>
+              <Icon name="bell" size={18} /><span>{remindLabel(b)}</span>
             </button>
           )}
-          {err && <p className="admin-warn" role="alert">{err}</p>}
         </div>
       )}
-    </div>
+      {panel === 'map' && <MapFrame b={b} />}
+      {panel === 'remind' && upcoming && <ReminderPanel b={b} pass={pass} onDone={() => setPanel(null)} />}
+
+      <div className="bk-actions">
+        {!cancelled && (
+          <a
+            className={`bk-primary ${b.confirmSentAt ? 'is-done' : ''}`}
+            href={waLink(b)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => void markConfirmed({ token: pass, id: b.id }).catch(() => undefined)}
+          >
+            {b.confirmSentAt ? <><Icon name="check" size={18} /> Patient messaged · send again</> : <><Icon name="whatsapp" size={18} filled /> Confirm on WhatsApp</>}
+          </a>
+        )}
+        {tellPatient && (
+          <a
+            className={`bk-primary ${b.cancelNoticeSentAt ? 'is-done' : ''}`}
+            href={cancelLink(b)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => void markNotified({ token: pass, id: b.id }).catch(() => undefined)}
+          >
+            {b.cancelNoticeSentAt ? <><Icon name="check" size={18} /> Told · send again</> : <><Icon name="whatsapp" size={18} filled /> Tell patient</>}
+          </a>
+        )}
+        {cancelled && <a className="bk-tool bk-callonly" href={`tel:+${b.phone}`}><Icon name="phone" size={18} /><span>Call</span></a>}
+        {!cancelled && (
+          <button type="button" className="bk-cancel" onClick={() => void onCancel()}><Icon name="x" size={16} /> Cancel visit</button>
+        )}
+      </div>
+
+      <footer className="bk-foot">
+        <span>Booked {bookedAt(b.created)}</span>
+        {b.confirmSentAt && !cancelled && <span className="is-sent"><Icon name="check" size={12} />Messaged {bookedAt(b.confirmSentAt)}</span>}
+        {b.cancelNoticeSentAt && cancelled && <span className="is-sent"><Icon name="check" size={12} />Told {bookedAt(b.cancelNoticeSentAt)}</span>}
+        {b.remindedAt && <span><Icon name="bell" size={12} />Reminded {clinicStamp(b.remindedAt)}</span>}
+      </footer>
+    </article>
   );
 }
 
@@ -204,8 +293,6 @@ function exportCsv(rows: Row[]) {
 function List({ pass }: { pass: string }) {
   let rows: Row[] | undefined;
   rows = useQuery(api.bookings.adminList, { token: pass }) as Row[] | undefined;
-  const cancel = useMutation(api.bookings.adminCancel);
-  const markConfirmed = useMutation(api.bookings.adminMarkConfirmed);
   const seen = useRef<Set<string> | null>(null);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<Status>('all');
@@ -284,80 +371,7 @@ function List({ pass }: { pass: string }) {
   };
   const heading = (d: string) => (d === today ? 'Today' : d === tomorrow ? 'Tomorrow' : shortDay(d));
 
-  const card = (b: Row) => (
-    <article key={b.id} className={`admin-card ${b.status === 'cancelled' ? 'is-cancelled' : ''}`}>
-      <div className="admin-when">
-        <strong>{shortDay(b.date)}</strong>
-        <span className="admin-time"><Icon name="clock" size={14} />{b.time}</span>
-        {b.status === 'cancelled' ? (
-          <em className="admin-badge">{cancelLabel(b.cancelledBy)}</em>
-        ) : !b.verifiedAt && b.holdUntil ? (
-          <em className="admin-badge is-todo" title="Not confirmed yet. The slot is released automatically if you do not press Confirm on WhatsApp in time.">Held until {bookedAt(b.holdUntil)}</em>
-        ) : (
-          <em className="admin-badge is-ok"><Icon name="check" size={12} />Confirmed</em>
-        )}
-        {b.status === 'confirmed' && (
-          b.confirmSentAt
-            ? <em className="admin-badge is-sent" title={`Patient messaged ${bookedAt(b.confirmSentAt)}`}><Icon name="check" size={12} />Messaged</em>
-            : <em className="admin-badge is-todo">Not messaged yet</em>
-        )}
-      </div>
-      <div className="admin-info">
-        <h3>{b.name}</h3>
-        <p className="admin-line">
-          <b>{b.service}</b>
-          <span>+{b.phone}</span>
-          {b.ref && <span className="admin-ref">{b.ref}</span>}
-        </p>
-        <p className="admin-addr"><Icon name="map-pin" size={16} /><span>{b.address}</span></p>
-        <MapPeek b={b} />
-        <ReminderBox b={b} pass={pass} />
-        {b.notes && <p className="admin-notes"><Icon name="note" size={14} /> {b.notes}</p>}
-        <p className="admin-booked">Booked {bookedAt(b.created)}</p>
-      </div>
-      <div className="admin-actions">
-        {b.status === 'confirmed' && (
-          <a
-            className={`admin-wa ${b.confirmSentAt ? 'is-sent' : ''}`}
-            href={waLink(b)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => void markConfirmed({ token: pass, id: b.id }).catch(() => undefined)}
-          >
-            {b.confirmSentAt ? <><Icon name="check" size={17} /> Sent · send again</> : <><Icon name="whatsapp" size={17} filled /> Confirm on WhatsApp</>}
-          </a>
-        )}
-        {b.status === 'cancelled' && b.cancelledBy !== 'patient' && (
-          <a className="admin-wa" href={cancelLink(b)} target="_blank" rel="noopener noreferrer">
-            <Icon name="whatsapp" size={17} filled /> Tell patient
-          </a>
-        )}
-        <a href={`tel:+${b.phone}`}>
-          <Icon name="phone" size={16} /> Call
-        </a>
-        {b.status === 'confirmed' && (
-          <button
-            type="button"
-            className="admin-cancel"
-            onClick={async () => {
-              if (!window.confirm(`Cancel ${b.name}'s booking? WhatsApp will open with the message ready; you just press Send.`)) return;
-              // open the tab now (inside the click) so the browser doesn't block it
-              const w = window.open('', '_blank');
-              try {
-                await cancel({ token: pass, id: b.id });
-                if (w) w.location.href = cancelLink(b);
-              } catch (e) {
-                if (w) w.close();
-                throw e;
-              }
-            }}
-          >
-            <Icon name="x" size={16} /> Cancel
-          </button>
-        )}
-      </div>
-    </article>
-  );
+  const card = (b: Row) => <BookingCard key={b.id} b={b} pass={pass} />;
 
   const rangeChips: [Range, string][] = [
     ['upcoming', 'Upcoming'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Next 7 days'], ['past', 'Past'], ['all', 'All dates'],
@@ -384,7 +398,7 @@ function List({ pass }: { pass: string }) {
       <section className="admin-filters" aria-label="Filter bookings">
         <label className="admin-search">
           <Icon name="search" size={18} />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, code or address" aria-label="Search bookings" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, phone, code…" aria-label="Search bookings" />
         </label>
 
         <div className="admin-seg" role="group" aria-label="Date range">
@@ -592,7 +606,10 @@ export default function Admin() {
       <header className="legal-header">
         <div className="container legal-header-inner">
           <strong>{brand} bookings</strong>
-          <a href="/" className="legal-back">Website</a>
+          <span className="admin-headbtns">
+            <a href="/" className="legal-back">Website</a>
+            {token && !forced && <button type="button" className="admin-headbtn" onClick={signOut}>Log out</button>}
+          </span>
         </div>
       </header>
       <main className="container admin-body">
@@ -616,16 +633,13 @@ export default function Admin() {
         ) : (
           <>
             <AppTools pass={token} />
-            <div className="admin-bar">
-              <button type="button" className="admin-logout" onClick={signOut}>Log out</button>
-              <details className="admin-pwbox">
-                <summary>Change password</summary>
-                <ChangePassword token={token} forced={false} onChanged={store} />
-              </details>
-            </div>
             <ErrorBoundary onBad={() => { localStorage.removeItem(KEY); setToken(''); setMsg('Your session ended. Please sign in again.'); }}>
               <List pass={token} />
             </ErrorBoundary>
+            <details className="admin-pwbox">
+              <summary>Change password</summary>
+              <ChangePassword token={token} forced={false} onChanged={store} />
+            </details>
           </>
         )}
       </main>

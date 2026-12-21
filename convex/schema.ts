@@ -35,6 +35,8 @@ export default defineSchema({
     ref: v.optional(v.string()),
     cancelledBy: v.optional(v.union(v.literal('patient'), v.literal('clinic'), v.literal('expired'))),
     cancelledAt: v.optional(v.number()),
+    /** when the clinic opened WhatsApp to tell the patient about a clinic cancellation */
+    cancelNoticeSentAt: v.optional(v.number()),
     /** when the clinic contacted the patient on this number; until then the booking only holds its slot until holdUntil */
     verifiedAt: v.optional(v.number()),
     /** when an unconfirmed request releases its slot (absent on older bookings, which never expire) */
