@@ -350,6 +350,7 @@ export const adminList = query({
       status: b.status,
       cancelledBy: b.cancelledBy,
       confirmSentAt: b.confirmSentAt,
+      cancelNoticeSentAt: b.cancelNoticeSentAt,
       verifiedAt: b.verifiedAt,
       holdUntil: b.holdUntil,
       remindAt: b.remindAt,
@@ -360,12 +361,25 @@ export const adminList = query({
 });
 
 export const adminCancel = mutation({
+  args: { token: v.string(), id: v.id('bookings'), notified: v.optional(v.boolean()) },
+  handler: async (ctx, { token, id, notified }) => {
+    await requireSession(ctx, token);
+    const b = await ctx.db.get(id);
+    if (!b || b.status === 'cancelled') return; // already cancelled (for example by the patient): keep who cancelled it
+    const now = Date.now();
+    // `notified`: the admin screen opens WhatsApp with the cancel message right after this call
+    await ctx.db.patch(id, { status: 'cancelled', cancelledBy: 'clinic', cancelledAt: now, ...(notified ? { cancelNoticeSentAt: now } : {}) });
+  },
+});
+
+/** The clinic pressed "Tell patient" on a cancelled booking: remember it, so the button stops asking again. */
+export const adminMarkCancelNotified = mutation({
   args: { token: v.string(), id: v.id('bookings') },
   handler: async (ctx, { token, id }) => {
     await requireSession(ctx, token);
     const b = await ctx.db.get(id);
-    if (!b || b.status === 'cancelled') return; // already cancelled (for example by the patient): keep who cancelled it
-    await ctx.db.patch(id, { status: 'cancelled', cancelledBy: 'clinic', cancelledAt: Date.now() });
+    if (!b) fail('NOT_FOUND', 'Booking not found.');
+    await ctx.db.patch(id, { cancelNoticeSentAt: Date.now() });
   },
 });
 
