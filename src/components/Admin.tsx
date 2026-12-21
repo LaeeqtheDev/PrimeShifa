@@ -8,9 +8,9 @@ import { brand } from '../data';
 import { Icon } from './ui';
 
 type Row = {
-  id: string; ref?: string; cancelledBy?: 'patient' | 'clinic'; name: string; phone: string; email?: string; service: string; date: string; time: string;
+  id: string; ref?: string; cancelledBy?: 'patient' | 'clinic' | 'expired'; name: string; phone: string; email?: string; service: string; date: string; time: string;
   address?: string; lat?: number; lng?: number; notes?: string; status: 'confirmed' | 'cancelled'; created: number;
-  confirmSentAt?: number; remindAt?: number; remindedAt?: number;
+  confirmSentAt?: number; verifiedAt?: number; holdUntil?: number; remindAt?: number; remindedAt?: number;
 };
 
 const KEY = 'ps-admin-token';
@@ -174,6 +174,8 @@ const dayLabel = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const shortDay = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const cancelLabel = (by?: string) =>
+  by === 'patient' ? 'Cancelled by patient' : by === 'expired' ? 'Released, not confirmed' : 'Cancelled';
 const bookedAt = (ms: number) =>
   new Date(ms).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' });
 const timeKey = (t: string) => {
@@ -187,7 +189,7 @@ function exportCsv(rows: Row[]) {
   const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const head = ['Code', 'Date', 'Time', 'Status', 'Name', 'Phone', 'Service', 'Address', 'Map', 'Notes'];
   const lines = rows.map((r) =>
-    [r.ref, r.date, r.time, r.status === 'cancelled' ? (r.cancelledBy === 'patient' ? 'Cancelled by patient' : 'Cancelled') : 'Confirmed', r.name, `+${r.phone}`, r.service, r.address, mapLink(r), r.notes]
+    [r.ref, r.date, r.time, r.status === 'cancelled' ? cancelLabel(r.cancelledBy) : 'Confirmed', r.name, `+${r.phone}`, r.service, r.address, mapLink(r), r.notes]
       .map(esc)
       .join(','),
   );
@@ -288,7 +290,9 @@ function List({ pass }: { pass: string }) {
         <strong>{shortDay(b.date)}</strong>
         <span className="admin-time"><Icon name="clock" size={14} />{b.time}</span>
         {b.status === 'cancelled' ? (
-          <em className="admin-badge">{b.cancelledBy === 'patient' ? 'Cancelled by patient' : 'Cancelled'}</em>
+          <em className="admin-badge">{cancelLabel(b.cancelledBy)}</em>
+        ) : !b.verifiedAt && b.holdUntil ? (
+          <em className="admin-badge is-todo" title="Not confirmed yet. The slot is released automatically if you do not press Confirm on WhatsApp in time.">Held until {bookedAt(b.holdUntil)}</em>
         ) : (
           <em className="admin-badge is-ok"><Icon name="check" size={12} />Confirmed</em>
         )}

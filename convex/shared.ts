@@ -31,6 +31,31 @@ export const MIN_LEAD_MINUTES = 60;
 /** Max upcoming confirmed bookings per phone number (spam guard). */
 export const MAX_UPCOMING_PER_PHONE = 3;
 
+/**
+ * Phone check without an SMS provider: a new request only HOLDS its slot until the clinic has
+ * contacted the patient on that number (the "Confirm on WhatsApp" button in admin). If nobody has
+ * by then, the slot is released, so fake bookings cannot block slots for long.
+ */
+export const HOLD_MS = 3 * 3_600_000;
+/** An unconfirmed request is released at the latest this long before the visit. */
+export const HOLD_BEFORE_VISIT_MS = 30 * 60_000;
+/** Requests one phone number may have waiting for confirmation at the same time. */
+export const MAX_UNCONFIRMED_PER_PHONE = 2;
+/** New requests one phone number may send per hour (stops book-cancel-book loops). */
+export const MAX_CREATED_PER_PHONE_PER_HOUR = 4;
+/** Safety ceiling for the whole site per 10 minutes; far above real use, so patients are never turned away by it. */
+export const GLOBAL_BURST_LIMIT = 60;
+
+/** When an unconfirmed request stops holding its slot. */
+export function holdUntilMs(now: number, date: string, time: string): number {
+  return Math.min(now + HOLD_MS, visitStartMs(date, time) - HOLD_BEFORE_VISIT_MS);
+}
+
+/** True if the booking still blocks its slot: not cancelled, and either confirmed by the clinic, an older booking without a hold, or still inside its hold. */
+export function isLive(b: { status: string; verifiedAt?: number; holdUntil?: number }, now: number): boolean {
+  return b.status === 'confirmed' && (!!b.verifiedAt || !b.holdUntil || b.holdUntil > now);
+}
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isValidDate(date: string): boolean {

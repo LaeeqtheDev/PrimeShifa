@@ -136,6 +136,7 @@ export const en = {
       codeLabel: 'Your booking code', codeA: 'Keep it safe. If your plans change, you can ', codeLink: 'cancel online', codeB: ' with this code and your phone number.',
       sent: 'A confirmation has been sent to your WhatsApp.',
       note: 'Your slot is reserved. WhatsApp should have opened with your details. Press Send there so our team gets your booking and confirms the visit with you.',
+      holdNote: 'We hold your slot for a few hours until our nurse confirms it with you on WhatsApp. If nobody has confirmed by then, the slot is released, so please press Send on WhatsApp.',
       sendBtn: 'Send details on WhatsApp', again: 'Open WhatsApp again', another: 'Book another',
     },
   },

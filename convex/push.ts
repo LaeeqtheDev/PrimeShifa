@@ -64,6 +64,24 @@ export const notifyCancel = internalAction({
   },
 });
 
+/** Tells the clinic that a request was released because nobody confirmed it in time. */
+export const notifyExpired = internalAction({
+  args: { bookingId: v.id('bookings') },
+  handler: async (ctx, { bookingId }): Promise<void> => {
+    const b = await ctx.runQuery(internal.bookings.getInternal, { id: bookingId });
+    if (!b) return;
+    await pushAll(
+      ctx,
+      JSON.stringify({
+        title: 'Request released: ' + b.name,
+        body: `${b.service}, ${formatDateLabel(b.date)} at ${b.time} was not confirmed in time, so the slot is free again.`,
+        tag: 'expired-' + String(bookingId),
+        url: '/admin',
+      }),
+    );
+  },
+});
+
 export const notifyNewBooking = internalAction({
   args: { bookingId: v.id('bookings') },
   handler: async (ctx, { bookingId }): Promise<void> => {
