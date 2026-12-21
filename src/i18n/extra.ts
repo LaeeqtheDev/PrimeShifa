@@ -27,6 +27,8 @@ export const extra: Record<string, string> = {
   'Home': 'ہوم', 'Services': 'خدمات', 'Contact Us': 'رابطہ کریں', 'Pages': 'صفحات', 'Our Founder': 'ہمارے بانی',
   'Book A Visit ': 'وزٹ بُک کریں', 'Privacy Policy': 'پرائیویسی پالیسی', 'Terms & Conditions': 'شرائط و ضوابط',
   'Trusted By 4k+ Customers': 'چار ہزار سے زائد صارفین کا اعتماد',
+  'Caring Hands For\nYour Loved Ones': 'آپ کے پیاروں کے لیے\nمحبت بھرے ہاتھ',
+  'From elderly parents to new mothers and post-surgery recovery, our nurse Riaz Ahmed brings 13 years of healthcare experience to your family. Booking is open 24/7.': 'بزرگ والدین سے لے کر نئی ماؤں اور آپریشن کے بعد صحت یابی تک، ہمارے نرس ریاض احمد شعبۂ صحت کا 13 سال کا تجربہ آپ کے خاندان کے لیے گھر لاتے ہیں۔ بکنگ چوبیس گھنٹے کھلی ہے۔',
   'Professional Home Care\nAt Your Doorstep': 'پیشہ ورانہ ہوم کیئر\nآپ کی دہلیز پر',
   'Care At Home': 'گھر پر دیکھ بھال', 'Nursing visits at your door': 'نرسنگ وزٹس آپ کے دروازے پر',
   'Open 24/7': 'چوبیس گھنٹے کھلا', 'Book any day, any hour': 'کسی بھی دن، کسی بھی وقت بُک کریں',
