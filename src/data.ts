@@ -35,10 +35,16 @@ export const nav: { label: string; href: string; children?: { label: string; hre
   { label: 'Contact Us', href: '#contact' },
 ];
 
-export const heroText = {
-  title: 'Professional Home Care\nAt Your Doorstep',
-  text: 'Prime Shifa Home Care Nursing Service brings elder care, patient care, wound dressing and nursing care to your home in Lahore. Book a visit in minutes and our team confirms it with you on WhatsApp.',
-};
+export const heroSlidesText = [
+  {
+    title: 'Professional Home Care\nAt Your Doorstep',
+    text: 'Prime Shifa Home Care Nursing Service brings elder care, patient care, wound dressing and nursing care to your home in Lahore. Book a visit in minutes and our team confirms it with you on WhatsApp.',
+  },
+  {
+    title: 'Caring Hands For\nYour Loved Ones',
+    text: 'From elderly parents to new mothers and post-surgery recovery, our nurse Riaz Ahmed brings 13 years of healthcare experience to your family. Booking is open 24/7.',
+  },
+];
 
 export const benefits = [
   { title: 'Care At Home', text: 'Nursing visits at your door' },

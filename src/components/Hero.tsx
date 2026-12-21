@@ -1,6 +1,6 @@
 import { useTr } from '../i18n';
 import { useEffect, useState } from 'react';
-import { benefits, heroText } from '../data';
+import { benefits, heroSlidesText } from '../data';
 import { Header, TopBar } from './Header';
 import { Button, SplitText } from './ui';
 
@@ -34,8 +34,8 @@ export default function Hero() {
           ))}
           <div className="container">
             <div className="hero-content" key={active}>
-              <SplitText as="h1" text={heroText.title} immediate />
-              <p>{tr(heroText.text)}</p>
+              <SplitText as="h1" text={heroSlidesText[active].title} immediate />
+              <p>{tr(heroSlidesText[active].text)}</p>
               <div className="hero-buttons">
                 <Button href="#services">Explore Services</Button>
                 <Button variant="highlighted" href="#appointment">
