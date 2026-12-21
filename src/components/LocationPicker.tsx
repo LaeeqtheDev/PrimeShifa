@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Map as LMap, Marker } from 'leaflet';
+import type { Map as LMap, Marker, TileLayer } from 'leaflet';
+import { useTr } from '../i18n';
 
 const LAHORE: [number, number] = [31.5204, 74.3587];
+
+/** Map pictures come from free public servers. If the first one is blocked or slow on a phone's network, the next one is tried. */
+const TILE_SOURCES = [
+  { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '© OpenStreetMap', subdomains: 'abc' },
+  { url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', attribution: '© OpenStreetMap © CARTO', subdomains: 'abcd' },
+  { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', attribution: 'Tiles © Esri', subdomains: 'abc' },
+] as const;
+const SOURCE_PATIENCE_MS = 6000;
 
 type Props = {
   lat?: number;
@@ -31,33 +40,60 @@ export default function LocationPicker({ lat, lng, query, hint, nonce, onPick }:
   const pin = useRef<Marker | null>(null);
   const pick = useRef(onPick);
   pick.current = onPick;
+  const tr = useTr();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   // build the map once, only when it scrolls near the screen
   useEffect(() => {
     const el = box.current;
     if (!el) return;
     let dead = false;
+    const cleanups: (() => void)[] = [];
     const start = async () => {
       try {
-        const [L] = await Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]);
+        const load = () => Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]);
+        // a flaky mobile connection can drop the script download: try once more before giving up
+        const [L] = await load().catch(() => new Promise<Awaited<ReturnType<typeof load>>>((res, rej) => window.setTimeout(() => load().then(res, rej), 1500)));
         if (dead || !box.current) return;
         const m = L.map(box.current, { zoomControl: true, attributionControl: true }).setView(lat != null && lng != null ? [lat, lng] : LAHORE, lat != null ? 17 : 12);
-        const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+        // show the first map server's pictures; if none arrive, move on to the next server
+        let layer: TileLayer | null = null;
+        let sourceTimer = 0;
         let loaded = false;
-        tiles.on('tileload', () => {
-          loaded = true;
-          if (!dead) {
-            setReady(true);
-            setFailed(false);
+        const useSource = (i: number) => {
+          window.clearTimeout(sourceTimer);
+          if (layer) m.removeLayer(layer);
+          if (i >= TILE_SOURCES.length) {
+            if (!dead && !loaded) setFailed(true);
+            return;
           }
-        });
-        tiles.on('tileerror', () => {
-          if (!dead && !loaded) setFailed(true);
-        });
+          const src = TILE_SOURCES[i];
+          let errors = 0;
+          const next = () => {
+            if (!loaded && !dead) useSource(i + 1);
+          };
+          layer = L.tileLayer(src.url, { maxZoom: 19, attribution: src.attribution, subdomains: src.subdomains }).addTo(m);
+          layer.on('tileload', () => {
+            loaded = true;
+            window.clearTimeout(sourceTimer);
+            if (!dead) {
+              setReady(true);
+              setFailed(false);
+            }
+          });
+          layer.on('tileerror', () => {
+            errors += 1;
+            if (!loaded && errors >= 3) next();
+          });
+          sourceTimer = window.setTimeout(next, SOURCE_PATIENCE_MS);
+        };
+        useSource(0);
+        cleanups.push(() => window.clearTimeout(sourceTimer));
         const icon = L.divIcon({ className: 'ps-pin', html: '<span></span>', iconSize: [34, 44], iconAnchor: [17, 42] });
-        const mk = L.marker(lat != null && lng != null ? [lat, lng] : LAHORE, { draggable: true, icon, opacity: lat != null ? 1 : 0.55 }).addTo(m);
+        const mk = L.marker(lat != null && lng != null ? [lat, lng] : LAHORE, { draggable: true, icon, keyboard: true, opacity: lat != null ? 1 : 0.55 }).addTo(m);
+        mk.getElement()?.setAttribute('aria-label', hint);
         const moved = async (la: number, ln: number) => {
           mk.setOpacity(1);
           pick.current(la, ln);
@@ -75,7 +111,6 @@ export default function LocationPicker({ lat, lng, query, hint, nonce, onPick }:
         map.current = m;
         pin.current = mk;
         window.setTimeout(() => m.invalidateSize(), 200);
-        window.setTimeout(() => !dead && setReady(true), 6000);
       } catch {
         if (!dead) setFailed(true);
       }
@@ -92,13 +127,14 @@ export default function LocationPicker({ lat, lng, query, hint, nonce, onPick }:
     io.observe(el);
     return () => {
       dead = true;
+      cleanups.forEach((c) => c());
       io.disconnect();
       map.current?.remove();
       map.current = null;
       pin.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   // pin moved from outside (use my location)
   useEffect(() => {
@@ -134,10 +170,25 @@ export default function LocationPicker({ lat, lng, query, hint, nonce, onPick }:
       {!ready && !failed && (
         <div className="picker-loader" role="status" aria-live="polite">
           <span className="picker-spin" />
-          <span>Loading map…</span>
+          <span>{tr('Loading map…')}</span>
         </div>
       )}
-      {failed && <div className="picker-loader">Map could not load. You can still type the address.</div>}
+      {failed && (
+        <div className="picker-loader">
+          <span>{tr('Map could not load. You can still type the address.')}</span>
+          <button
+            type="button"
+            className="picker-retry"
+            onClick={() => {
+              setFailed(false);
+              setReady(false);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {tr('Try again')}
+          </button>
+        </div>
+      )}
       <small className="form-hint">{hint}</small>
     </div>
   );

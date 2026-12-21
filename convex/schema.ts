@@ -35,6 +35,11 @@ export default defineSchema({
     ref: v.optional(v.string()),
     cancelledBy: v.optional(v.union(v.literal('patient'), v.literal('clinic'))),
     cancelledAt: v.optional(v.number()),
+    /** when the clinic pressed "Confirm on WhatsApp" to message the patient */
+    confirmSentAt: v.optional(v.number()),
+    /** when the admin phone should remind the clinic about this visit, and when that reminder went out */
+    remindAt: v.optional(v.number()),
+    remindedAt: v.optional(v.number()),
   })
     .index('by_slot', ['date', 'time'])
     .index('by_phone', ['phone'])
@@ -47,6 +52,9 @@ export default defineSchema({
   /** Wrong booking-code attempts per phone number on the cancel page. */
   cancelFails: defineTable({ phone: v.string(), fails: v.number(), lockedUntil: v.number() }).index('by_phone', ['phone']),
   adminLock: defineTable({ fails: v.number(), lockedUntil: v.number() }),
+
+  /** Clinic settings (single row): how long before every visit to send a reminder, 0 = off. */
+  adminSettings: defineTable({ defaultRemindMinutes: v.number() }),
 
   /** Phones/browsers that installed the admin app and allowed notifications. */
   pushSubs: defineTable({

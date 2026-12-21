@@ -69,8 +69,8 @@ function BookingSection({
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Done | null>(null);
 
-  const today = useMemo(() => clinicNow().date, []);
-  const maxDate = useMemo(() => addDays(today, MAX_DAYS_AHEAD), [today]);
+  const today = clinicNow().date; // read fresh: the page can stay open past midnight
+  const maxDate = addDays(today, MAX_DAYS_AHEAD);
   const daySlots = form.date ? slotsFor(form.date) : [];
   const freeCount = daySlots.filter((t) => !taken.includes(t) && checkBookable(form.date, t).ok).length;
 
@@ -129,6 +129,7 @@ function BookingSection({
       () => {
         if (!best) {
           finished = true;
+          navigator.geolocation.clearWatch(watchId); // otherwise the phone keeps searching for a fix in the background
           window.clearTimeout(timer);
           setLoc('fail');
         }
@@ -181,6 +182,8 @@ function BookingSection({
     setDone(null);
     setForm(empty);
     setErrors({});
+    setLoc('idle');
+    autoAddr.current = '';
     onDate('');
     openedAt.current = Date.now();
   };
@@ -495,12 +498,11 @@ function LiveBooking() {
     | null
     | undefined;
   const create = useMutation(api.bookings.create);
-  const todayStr = useMemo(() => clinicNow().date, []);
-  const tomorrowStr = useMemo(() => addDays(todayStr, 1), [todayStr]);
+  const [tick, setTick] = useState(0); // re-checks every 30 seconds, so "today" and "next available" move forward with the clock
+  const todayStr = clinicNow().date;
+  const tomorrowStr = addDays(todayStr, 1);
   const takenToday = useQuery(api.bookings.takenSlots, { date: todayStr }) as string[] | undefined;
   const takenTomorrow = useQuery(api.bookings.takenSlots, { date: tomorrowStr }) as string[] | undefined;
-  // re-check every 30 seconds so "next available" moves forward as the clock does
-  const [tick, setTick] = useState(0);
   useEffect(() => {
     const id = window.setInterval(() => setTick((n) => n + 1), 30_000);
     return () => window.clearInterval(id);

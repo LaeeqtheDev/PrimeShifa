@@ -13,17 +13,23 @@ self.addEventListener('push', (event) => {
       tag: data.tag || 'booking',
       renotify: true,
       vibrate: [200, 100, 200],
-      data: { url: '/admin' },
+      data: { url: new URL(data.url || '/admin', self.location.origin).href },
     }),
   );
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || new URL('/admin', self.location.origin).href;
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      for (const c of list) if (c.url.includes('/admin') && 'focus' in c) return c.focus();
-      return self.clients.openWindow('/admin');
-    }),
+    (async () => {
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      // the admin app is already open (installed app or a browser tab): bring it to the front
+      for (const c of list) {
+        if (new URL(c.url).origin === self.location.origin && c.url.includes('/admin') && 'focus' in c) return c.focus();
+      }
+      // closed: open it. Inside the installed app's scope this launches the app, not a browser tab.
+      return self.clients.openWindow(target);
+    })(),
   );
 });

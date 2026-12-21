@@ -2537,7 +2537,7 @@ button {
 @media (prefers-reduced-motion: reduce) { .picker-loader, .picker-spin, .admin-mapbox iframe { animation: none; } }
 
 /* admin cards, tidied */
-.admin-card { grid-template-columns: 120px minmax(0, 1fr) 200px; gap: 22px; padding: 20px 22px; align-items: start; }
+.admin-card { grid-template-columns: 120px minmax(0, 1fr) 232px; gap: 22px; padding: 20px 22px; align-items: start; }
 .admin-card.is-cancelled { opacity: 1; background: #f7f9fa; }
 .admin-card.is-cancelled .admin-info, .admin-card.is-cancelled .admin-when strong, .admin-card.is-cancelled .admin-when span { opacity: .6; }
 .admin-when strong { font-size: 17px; }
@@ -2591,3 +2591,26 @@ button {
 .admin-notes svg { margin-top: 4px; flex: none; }
 .admin-booked { margin: 8px 0 0 !important; font-size: 12.5px; color: #8593a0; }
 @media (max-width: 700px) { .admin-stats { grid-template-columns: repeat(2, 1fr); } .admin-row select { flex: 1 1 140px; } }
+
+/* admin: confirmation state and reminders */
+.admin-badge.is-sent { background: #e8f1fb; color: #1a56a3 !important; display: inline-flex; align-items: center; gap: 5px; }
+.admin-badge.is-todo { background: #fff3e0; color: #9a5300 !important; }
+.admin-actions .admin-wa.is-sent { background: #fff; color: #12703a; border-color: #25D366; font-weight: 600; }
+.admin-remind { margin-top: 10px; }
+.admin-chip.is-set { background: #fff3e0; border-color: #F56700; color: #9a5300; }
+.admin-chip:disabled { opacity: .45; cursor: default; }
+.admin-remind-panel { margin-top: 10px; padding: 14px; border: 1px solid #e0e8ec; border-radius: 14px; background: #fbfcfd; display: grid; gap: 12px; }
+.admin-remind-panel p { margin: 0; font-size: 13.5px; color: #566170; }
+.admin-remind-custom { display: grid; gap: 6px; font-size: 13.5px; color: #566170; }
+.admin-remind-custom span { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.admin-remind-custom input { padding: 9px 12px; border: 1px solid #cfd8dc; border-radius: 10px; font: inherit; font-size: 14px; color: #023047; background: #fff; }
+.admin-remind-done { display: flex; align-items: center; gap: 6px; margin: 8px 0 0 !important; font-size: 13px; color: #566170; }
+.admin-remind-default { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 14px; padding: 12px 16px; border: 1px solid #e5eaec; border-radius: 16px; background: #fff; color: #023047; }
+.admin-remind-default > span { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.admin-remind-default svg { color: #F56700; }
+.admin-remind-default select { padding: 9px 12px; border: 1px solid #cfd8dc; border-radius: 10px; font: inherit; font-size: 14px; background: #fff; color: #023047; }
+.admin-remind-default small { color: #12703a; font-size: 13px; }
+
+.picker-retry { padding: 8px 18px; border: 0; border-radius: 100px; background: #023047; color: #fff; font: inherit; font-size: 14px; cursor: pointer; }
+.picker-retry:hover { background: #F56700; }
+@media (max-width: 900px) { .admin-actions .admin-wa { grid-column: 1 / -1; } }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ConvexError } from 'convex/values';
 import { useAction, useMutation, useQuery } from 'convex/react';
-import { addDays, formatDateLabel } from '../../convex/shared';
+import { addDays, formatDateLabel, visitStartMs } from '../../convex/shared';
 import { api } from '../lib/convex';
 import { enablePush, pushState, setupPwa, type PushState } from '../lib/pwa';
 import { brand } from '../data';
@@ -10,6 +10,7 @@ import { Icon } from './ui';
 type Row = {
   id: string; ref?: string; cancelledBy?: 'patient' | 'clinic'; name: string; phone: string; email?: string; service: string; date: string; time: string;
   address?: string; lat?: number; lng?: number; notes?: string; status: 'confirmed' | 'cancelled'; created: number;
+  confirmSentAt?: number; remindAt?: number; remindedAt?: number;
 };
 
 const KEY = 'ps-admin-token';
@@ -63,6 +64,101 @@ function cancelLink(b: Row) {
   return `https://wa.me/${b.phone}?text=${encodeURIComponent(text)}`;
 }
 
+const clinicStamp = (ms: number) =>
+  new Date(ms).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Karachi' });
+const REMIND_CHOICES: [number, string][] = [[30, '30 min'], [60, '1 hour'], [120, '2 hours'], [180, '3 hours'], [1440, '1 day'], [2880, '2 days']];
+/** a datetime-local value (clinic time) for a timestamp */
+const toLocalInput = (ms: number) => new Date(ms + 5 * 3600 * 1000).toISOString().slice(0, 16);
+
+/** Set, change or remove the "remind me" time for one visit. */
+function ReminderBox({ b, pass }: { b: Row; pass: string }) {
+  const setReminder = useMutation(api.bookings.adminSetReminder);
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState('');
+  const [custom, setCustom] = useState('');
+  const start = visitStartMs(b.date, b.time);
+  const now = Date.now();
+  const run = async (args: { minutesBefore?: number; at?: number }) => {
+    setErr('');
+    try {
+      await setReminder({ token: pass, id: b.id, ...args });
+      setOpen(false);
+      setCustom('');
+    } catch (e) {
+      setErr(errText(e, 'Could not set the reminder.'));
+    }
+  };
+  if (b.status !== 'confirmed' || start < now) return b.remindedAt ? <p className="admin-remind-done"><Icon name="bell" size={14} /> Reminded {clinicStamp(b.remindedAt)}</p> : null;
+  return (
+    <div className="admin-remind">
+      <div className="admin-chips">
+        <button type="button" className={`admin-chip ${b.remindAt && !b.remindedAt ? 'is-set' : ''}`} onClick={() => setOpen((x) => !x)} aria-expanded={open}>
+          <Icon name="bell" size={15} />
+          {b.remindedAt ? `Reminded ${clinicStamp(b.remindedAt)}` : b.remindAt ? `Reminder ${clinicStamp(b.remindAt)}` : 'Remind me'}
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} />
+        </button>
+      </div>
+      {open && (
+        <div className="admin-remind-panel">
+          <p>Remind me before the visit:</p>
+          <div className="admin-chips">
+            {REMIND_CHOICES.map(([m, label]) => {
+              const gone = start - m * 60_000 <= now + 30_000;
+              const on = b.remindAt === start - m * 60_000 && !b.remindedAt;
+              return (
+                <button key={m} type="button" className={`admin-chip ${on ? 'is-set' : ''}`} disabled={gone} aria-pressed={on} onClick={() => void run({ minutesBefore: m })}>
+                  {label} before
+                </button>
+              );
+            })}
+          </div>
+          <label className="admin-remind-custom">
+            Or pick an exact time
+            <span>
+              <input type="datetime-local" value={custom} min={toLocalInput(now + 60_000)} max={toLocalInput(start)} onChange={(e) => setCustom(e.target.value)} />
+              <button type="button" className="admin-chip" disabled={!custom} onClick={() => void run({ at: Date.parse(`${custom}:00Z`) - 5 * 3600 * 1000 })}>
+                Set
+              </button>
+            </span>
+          </label>
+          {b.remindAt && !b.remindedAt && (
+            <button type="button" className="admin-chip" onClick={() => void run({})}>
+              <Icon name="x" size={14} /> Remove reminder
+            </button>
+          )}
+          {err && <p className="admin-warn" role="alert">{err}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** One setting: remind me this long before every visit. */
+function DefaultReminder({ pass }: { pass: string }) {
+  const settings = useQuery(api.bookings.adminGetSettings, { token: pass }) as { defaultRemindMinutes: number } | undefined;
+  const save = useMutation(api.bookings.adminSetDefaultReminder);
+  const [msg, setMsg] = useState('');
+  const change = async (minutes: number) => {
+    setMsg('');
+    try {
+      const r = (await save({ token: pass, minutes })) as { applied: number };
+      setMsg(minutes === 0 ? 'Automatic reminders are off.' : r.applied ? `Saved. ${r.applied} upcoming visit${r.applied === 1 ? '' : 's'} updated.` : 'Saved.');
+    } catch (e) {
+      setMsg(errText(e, 'Could not save.'));
+    }
+  };
+  return (
+    <label className="admin-remind-default">
+      <span><Icon name="bell" size={18} /> Remind me before every visit</span>
+      <select value={settings?.defaultRemindMinutes ?? 0} disabled={!settings} onChange={(e) => void change(Number(e.target.value))} aria-label="Automatic reminder">
+        <option value={0}>Off</option>
+        {REMIND_CHOICES.map(([m, label]) => <option key={m} value={m}>{label} before</option>)}
+      </select>
+      {msg && <small role="status">{msg}</small>}
+    </label>
+  );
+}
+
 function errText(e: unknown, fallback: string) {
   if (e instanceof ConvexError) {
     const d = e.data as { message?: string } | string;
@@ -107,6 +203,7 @@ function List({ pass }: { pass: string }) {
   let rows: Row[] | undefined;
   rows = useQuery(api.bookings.adminList, { token: pass }) as Row[] | undefined;
   const cancel = useMutation(api.bookings.adminCancel);
+  const markConfirmed = useMutation(api.bookings.adminMarkConfirmed);
   const seen = useRef<Set<string> | null>(null);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<Status>('all');
@@ -195,6 +292,11 @@ function List({ pass }: { pass: string }) {
         ) : (
           <em className="admin-badge is-ok"><Icon name="check" size={12} />Confirmed</em>
         )}
+        {b.status === 'confirmed' && (
+          b.confirmSentAt
+            ? <em className="admin-badge is-sent" title={`Patient messaged ${bookedAt(b.confirmSentAt)}`}><Icon name="check" size={12} />Messaged</em>
+            : <em className="admin-badge is-todo">Not messaged yet</em>
+        )}
       </div>
       <div className="admin-info">
         <h3>{b.name}</h3>
@@ -205,13 +307,20 @@ function List({ pass }: { pass: string }) {
         </p>
         <p className="admin-addr"><Icon name="map-pin" size={16} /><span>{b.address}</span></p>
         <MapPeek b={b} />
+        <ReminderBox b={b} pass={pass} />
         {b.notes && <p className="admin-notes"><Icon name="note" size={14} /> {b.notes}</p>}
         <p className="admin-booked">Booked {bookedAt(b.created)}</p>
       </div>
       <div className="admin-actions">
         {b.status === 'confirmed' && (
-          <a className="admin-wa" href={waLink(b)} target="_blank" rel="noopener noreferrer">
-            <Icon name="whatsapp" size={17} filled /> Confirm on WhatsApp
+          <a
+            className={`admin-wa ${b.confirmSentAt ? 'is-sent' : ''}`}
+            href={waLink(b)}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => void markConfirmed({ token: pass, id: b.id }).catch(() => undefined)}
+          >
+            {b.confirmSentAt ? <><Icon name="check" size={17} /> Sent · send again</> : <><Icon name="whatsapp" size={17} filled /> Confirm on WhatsApp</>}
           </a>
         )}
         {b.status === 'cancelled' && b.cancelledBy !== 'patient' && (
@@ -252,6 +361,7 @@ function List({ pass }: { pass: string }) {
 
   return (
     <>
+      <DefaultReminder pass={pass} />
       <div className="admin-stats">
         <button type="button" onClick={() => { reset(); setRange('today'); setStatus('confirmed'); }}>
           <Icon name="calendar-check" size={20} /><b>{stats.today}</b><span>Today</span>

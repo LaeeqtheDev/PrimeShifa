@@ -1,9 +1,10 @@
 import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
-import { internalMutation, internalQuery, mutation, query } from './_generated/server';
+import { internalMutation, internalQuery, mutation, query, type QueryCtx } from './_generated/server';
 import { requireSession } from './adminSession';
 import {
   MAX_UPCOMING_PER_PHONE,
+  REMIND_BEFORE_MINUTES,
   SERVICE_NAMES,
   SLOT_CAPACITY,
   checkBookable,
@@ -11,10 +12,17 @@ import {
   isValidDate,
   normalizePhone,
   slotMinutes,
+  visitStartMs,
 } from './shared';
 
 function fail(code: string, message: string, field?: string): never {
   throw new ConvexError({ code, message, field });
+}
+
+/** The clinic's "remind me before every visit" setting, in minutes (0 = off). */
+async function defaultRemindMinutes(ctx: QueryCtx): Promise<number> {
+  const row = await ctx.db.query('adminSettings').first();
+  return row?.defaultRemindMinutes ?? 0;
 }
 
 const REF_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L: easy to read out over the phone
@@ -64,7 +72,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     if (args.website) fail('BOT', 'Something went wrong. Please try again.');
-    if (args.fillMs !== undefined && args.fillMs < 3000) {
+    if (args.fillMs === undefined || args.fillMs < 3000) {
       fail('BOT', 'That was very quick. Please check your details and press the button again.');
     }
 
@@ -147,6 +155,10 @@ export const create = mutation({
         ? { lat: Math.round(args.lat * 1e6) / 1e6, lng: Math.round(args.lng * 1e6) / 1e6 }
         : undefined;
 
+    const remindMin = await defaultRemindMinutes(ctx);
+    const remindWhen = remindMin > 0 ? visitStartMs(args.date, args.time) - remindMin * 60_000 : 0;
+    const remindAt = remindWhen > Date.now() + 30_000 ? remindWhen : undefined;
+
     const id = await ctx.db.insert('bookings', {
       ref,
       name,
@@ -162,8 +174,10 @@ export const create = mutation({
       status: 'confirmed',
       patientMessage: 'pending',
       clinicMessage: 'pending',
+      ...(remindAt ? { remindAt } : {}),
     });
 
+    if (remindAt) await ctx.scheduler.runAt(remindAt, internal.push.notifyReminder, { bookingId: id, remindAt });
     await ctx.scheduler.runAfter(0, internal.notify.sendConfirmations, { bookingId: id });
     await ctx.scheduler.runAfter(0, internal.push.notifyNewBooking, { bookingId: id });
     return { id, ref };
@@ -296,6 +310,9 @@ export const adminList = query({
       notes: b.notes,
       status: b.status,
       cancelledBy: b.cancelledBy,
+      confirmSentAt: b.confirmSentAt,
+      remindAt: b.remindAt,
+      remindedAt: b.remindedAt,
       created: b._creationTime,
     }));
   },
@@ -305,6 +322,88 @@ export const adminCancel = mutation({
   args: { token: v.string(), id: v.id('bookings') },
   handler: async (ctx, { token, id }) => {
     await requireSession(ctx, token);
+    const b = await ctx.db.get(id);
+    if (!b || b.status === 'cancelled') return; // already cancelled (for example by the patient): keep who cancelled it
     await ctx.db.patch(id, { status: 'cancelled', cancelledBy: 'clinic', cancelledAt: Date.now() });
+  },
+});
+
+/** The clinic pressed "Confirm on WhatsApp": remember it, so the card shows the patient was messaged. */
+export const adminMarkConfirmed = mutation({
+  args: { token: v.string(), id: v.id('bookings') },
+  handler: async (ctx, { token, id }) => {
+    await requireSession(ctx, token);
+    const b = await ctx.db.get(id);
+    if (!b) fail('NOT_FOUND', 'Booking not found.');
+    await ctx.db.patch(id, { confirmSentAt: Date.now() });
+  },
+});
+
+/**
+ * Sets, changes or removes the reminder for one visit. Give either minutesBefore (for example 60)
+ * or at (an exact time in ms); give neither to remove it.
+ */
+export const adminSetReminder = mutation({
+  args: { token: v.string(), id: v.id('bookings'), minutesBefore: v.optional(v.number()), at: v.optional(v.number()) },
+  handler: async (ctx, { token, id, minutesBefore, at }) => {
+    await requireSession(ctx, token);
+    const b = await ctx.db.get(id);
+    if (!b || b.status !== 'confirmed') fail('INVALID', 'Only confirmed visits can have a reminder.');
+    if (minutesBefore === undefined && at === undefined) {
+      await ctx.db.patch(id, { remindAt: undefined, remindedAt: undefined });
+      return null;
+    }
+    const start = visitStartMs(b.date, b.time);
+    const when = at ?? start - (minutesBefore as number) * 60_000;
+    if (!Number.isFinite(when) || when <= Date.now() + 30_000) fail('INVALID', 'That reminder time has already passed. Pick a later time.');
+    if (when > start) fail('INVALID', 'Pick a time before the visit starts.');
+    await ctx.db.patch(id, { remindAt: when, remindedAt: undefined });
+    await ctx.scheduler.runAt(when, internal.push.notifyReminder, { bookingId: id, remindAt: when });
+    return { remindAt: when };
+  },
+});
+
+export const adminGetSettings = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireSession(ctx, token);
+    return { defaultRemindMinutes: await defaultRemindMinutes(ctx) };
+  },
+});
+
+/** "Remind me before every visit": saves the setting and applies it to upcoming visits that have no reminder yet. */
+export const adminSetDefaultReminder = mutation({
+  args: { token: v.string(), minutes: v.number() },
+  handler: async (ctx, { token, minutes }) => {
+    await requireSession(ctx, token);
+    if (minutes !== 0 && !(REMIND_BEFORE_MINUTES as readonly number[]).includes(minutes)) {
+      fail('INVALID', 'Please pick one of the listed times.');
+    }
+    const row = await ctx.db.query('adminSettings').first();
+    if (row) await ctx.db.patch(row._id, { defaultRemindMinutes: minutes });
+    else await ctx.db.insert('adminSettings', { defaultRemindMinutes: minutes });
+
+    let applied = 0;
+    if (minutes > 0) {
+      const rows = await ctx.db.query('bookings').order('desc').take(300);
+      for (const b of rows) {
+        if (b.status !== 'confirmed' || b.remindAt || b.remindedAt) continue;
+        const when = visitStartMs(b.date, b.time) - minutes * 60_000;
+        if (when <= Date.now() + 30_000) continue;
+        await ctx.db.patch(b._id, { remindAt: when });
+        await ctx.scheduler.runAt(when, internal.push.notifyReminder, { bookingId: b._id, remindAt: when });
+        applied++;
+      }
+    }
+    return { applied };
+  },
+});
+
+/** Called by the reminder job once the phone has been notified. */
+export const markReminded = internalMutation({
+  args: { id: v.id('bookings'), remindAt: v.number() },
+  handler: async (ctx, { id, remindAt }) => {
+    const b = await ctx.db.get(id);
+    if (b && b.remindAt === remindAt) await ctx.db.patch(id, { remindedAt: Date.now() });
   },
 });
