@@ -17,6 +17,7 @@ import CaseStudy from './components/CaseStudy';
 import Admin from './components/Admin';
 import { convexClient } from './lib/convex';
 import { setPageMeta } from './lib/seo';
+import { syncChatWidget } from './lib/chat';
 import { brand, posts } from './data';
 import { upgradeLegacyHash, useLinkInterceptor, usePath } from './lib/nav';
 import CancelBooking from './components/CancelBooking';
@@ -75,6 +76,11 @@ export default function App() {
     } else {
       setPageMeta({ description: 'Prime Shifa Home Care', path, noindex: true }); // /admin, /cancel and anything unknown
     }
+  }, [path]);
+
+  // chat assistant on public pages only, never on /admin
+  useEffect(() => {
+    syncChatWidget(path);
   }, [path]);
 
   // jump to a section such as /#appointment after switching back to the home page
