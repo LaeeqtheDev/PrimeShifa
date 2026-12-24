@@ -1,0 +1,66 @@
+/* The only script public pages load: the live price sentence, the menu, old links and the chat assistant. */
+import '@fontsource-variable/anek-latin/standard.css';
+import './site.css';
+
+const money = (n: number) => `Rs. ${n.toLocaleString('en-US')}`;
+
+for (const form of document.querySelectorAll<HTMLFormElement>('[data-ask]')) {
+  const ur = form.dataset.lang === 'ur';
+  const pick = (n: string) => form.elements.namedItem(n) as HTMLSelectElement;
+  const fit = document.createElement('span');
+  fit.className = 'ask__fit';
+  form.append(fit);
+  const update = () => {
+    const who = pick('who').selectedOptions[0];
+    const hours = pick('hours').value;
+    const days = Number(pick('days').value);
+    const rate = Number(hours === '24' ? who.dataset.h24 : who.dataset.h12);
+    const text = (n: string) => pick(n).selectedOptions[0].text;
+    form.querySelector('[data-total]')!.innerHTML = `<bdi dir="ltr" class="num">${money(rate * days)}</bdi>`;
+    form.querySelector('[data-daily]')!.innerHTML = `<bdi dir="ltr" class="num">${money(rate)}</bdi> ${ur ? 'روزانہ' : 'a day'}`;
+    const need = ur
+      ? `${text('who')}، روزانہ ${text('hours')}، ${text('days')} کے لیے۔ ویب سائٹ پر رقم ${money(rate * days)} ہے۔`
+      : `${text('who')} for ${text('hours')} a day, for ${text('days')}. The website shows ${money(rate * days)}.`;
+    const msg = ur ? `السلام علیکم پرائم شفا، مجھے چاہیے: ${need}\nمیرا علاقہ: ` : `Hello Prime Shifa, I need ${need}\nMy area is: `;
+    const wa = form.querySelector<HTMLAnchorElement>('[data-wa]')!;
+    wa.href = `${wa.href.split('?')[0]}?text=${encodeURIComponent(msg)}`;
+    const book = form.querySelector<HTMLAnchorElement>('[data-book]')!;
+    book.href = `${book.pathname}?${new URLSearchParams({ service: who.dataset.booking!, note: need })}`;
+    // a select is as wide as its longest option; size it to the words it shows so the sentence reads naturally
+    for (const s of form.querySelectorAll('select')) {
+      fit.textContent = s.selectedOptions[0].text;
+      s.style.inlineSize = `calc(${Math.ceil(fit.getBoundingClientRect().width)}px + 1.15em)`;
+    }
+  };
+  form.addEventListener('change', update);
+  form.addEventListener('submit', (e) => { e.preventDefault(); location.href = form.querySelector<HTMLAnchorElement>('[data-book]')!.href; });
+  update();
+  void document.fonts?.ready.then(update);
+}
+
+const menu = document.querySelector<HTMLDetailsElement>('.menu');
+if (menu) {
+  document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target as Node)) menu.open = false; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary')!.focus(); } });
+}
+
+// links from the previous website (/#appointment, /#services, ?lang=ur ...)
+const OLD: Record<string, string> = { '#appointment': '/book', '#/book': '/book', '#services': '/services', '#plans': '/prices', '#founder': '/about', '#about': '/about', '#contact': '/contact', '#/privacy': '/privacy', '#/terms': '/terms' };
+const followOld = () => { if (location.pathname === '/' && OLD[location.hash]) location.replace(OLD[location.hash]); };
+window.addEventListener('hashchange', followOld);
+followOld();
+if (location.pathname === '/') {
+  if (new URLSearchParams(location.search).get('lang') === 'ur') location.replace('/ur');
+}
+
+// Fetchply chat assistant: after the page is ready, so it never slows the page down
+const loadChat = () => {
+  if (document.getElementById('fetchply-widget')) return;
+  const s = document.createElement('script');
+  s.id = 'fetchply-widget';
+  s.src = 'https://fetchply.com/widget.js?v=0.1.0';
+  s.async = true;
+  s.setAttribute('data-chatbot-id', '60d097b6-4262-4fef-b5a1-ece852b252d1');
+  document.body.append(s);
+};
+window.addEventListener('load', () => window.setTimeout(loadChat, 3500));

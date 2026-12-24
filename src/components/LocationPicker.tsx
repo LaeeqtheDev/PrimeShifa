@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Map as LMap, Marker, TileLayer } from 'leaflet';
-import { useTr } from '../i18n';
+import { useLang } from '../i18n';
+
+const TEXT = {
+  en: { loading: 'Loading map…', failed: 'Map could not load. You can still type the address.', retry: 'Try again' },
+  ur: { loading: 'نقشہ لوڈ ہو رہا ہے…', failed: 'نقشہ لوڈ نہیں ہو سکا۔ آپ پھر بھی پتہ لکھ سکتے ہیں۔', retry: 'دوبارہ کوشش کریں' },
+} as const;
 
 const LAHORE: [number, number] = [31.5204, 74.3587];
 
@@ -40,7 +45,7 @@ export default function LocationPicker({ lat, lng, query, hint, nonce, onPick }:
   const pin = useRef<Marker | null>(null);
   const pick = useRef(onPick);
   pick.current = onPick;
-  const tr = useTr();
+  const text = TEXT[useLang().lang];
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -170,12 +175,12 @@ export default function LocationPicker({ lat, lng, query, hint, nonce, onPick }:
       {!ready && !failed && (
         <div className="picker-loader" role="status" aria-live="polite">
           <span className="picker-spin" />
-          <span>{tr('Loading map…')}</span>
+          <span>{text.loading}</span>
         </div>
       )}
       {failed && (
         <div className="picker-loader">
-          <span>{tr('Map could not load. You can still type the address.')}</span>
+          <span>{text.failed}</span>
           <button
             type="button"
             className="picker-retry"
@@ -185,7 +190,7 @@ export default function LocationPicker({ lat, lng, query, hint, nonce, onPick }:
               setAttempt((n) => n + 1);
             }}
           >
-            {tr('Try again')}
+            {text.retry}
           </button>
         </div>
       )}

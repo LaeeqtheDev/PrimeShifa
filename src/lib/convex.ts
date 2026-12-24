@@ -9,3 +9,7 @@ const url = import.meta.env.VITE_CONVEX_URL as string | undefined;
 
 export const convexClient = url ? new ConvexReactClient(url) : null;
 export const api = anyApi;
+
+/** Address of the document upload and download endpoints (convex/http.ts). */
+export const filesUrl =
+  (import.meta.env.VITE_CONVEX_SITE_URL as string | undefined) ?? url?.replace(/\.convex\.cloud\/?$/, '.convex.site') ?? '';

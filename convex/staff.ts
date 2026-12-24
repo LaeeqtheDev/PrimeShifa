@@ -95,7 +95,8 @@ export const portal = query({
       firstName: s.name.split(' ')[0],
       role: s.role,
       consented: !!s.consentAt,
-      submittedAt: s.submittedAt,
+      // a file sent after the last "I have sent everything" means they are not finished: the page asks them to press it again
+      submittedAt: docs.some((d) => d.uploadedAt > (s.submittedAt ?? 0)) ? undefined : s.submittedAt,
       canWork,
       // statuses only: the page never sends the files back, so a leaked link shows no ID cards
       docs: DOC_TYPES.filter((t) => !s.waived.includes(t)).map((type) => {

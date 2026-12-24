@@ -2,11 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ConvexError } from 'convex/values';
 import { useMutation } from 'convex/react';
 import { api } from '../lib/convex';
-import { brand, contact } from '../data';
-import { SERVICE_NAMES, normalizePhone } from '../../convex/shared';
+import { normalizePhone } from '../../convex/shared';
+import { business } from '../site/facts';
+import { bookingLabel } from '../site/services';
 import { buildWhatsAppUrl } from './Booking';
 import { formatDate, formatTime, useLang } from '../i18n';
-import { LangSwitch } from './LangSwitch';
+import { AppBar } from './AppBar';
+
+const brand = business.short;
 
 type Result =
   | { ok: true; already: boolean; service: string; date: string; time: string }
@@ -47,19 +50,9 @@ export default function CancelBooking() {
   };
 
   return (
-    <div className="legal-page">
-      <header className="legal-header">
-        <div className="container legal-header-inner">
-          <a href="/" className="navbar-brand">
-            {brand}
-          </a>
-          <LangSwitch />
-          <a href="/" className="legal-back">
-            {lang === 'en' ? 'Back to website' : 'ویب سائٹ پر واپس'}
-          </a>
-        </div>
-      </header>
-      <main className="container legal-body">
+    <div className="screen">
+      <AppBar />
+      <main className="screen__body">
         <h1>{k.title}</h1>
         {done ? (
           <div className="cancel-done" role="status">
@@ -67,13 +60,11 @@ export default function CancelBooking() {
               <strong>{done.already ? k.already : k.done}</strong>
             </p>
             <p>
-              {t.services.items[SERVICE_NAMES.indexOf(done.service as (typeof SERVICE_NAMES)[number])]?.name ?? done.service}, {formatDate(done.date, lang)} · {formatTime(done.time, lang)}
+              {bookingLabel(done.service, lang)}, {formatDate(done.date, lang)}, {formatTime(done.time, lang)}
             </p>
             <p>{k.free}</p>
             <p>
-              <a className="btn-default" href="/#appointment">
-                <span>{k.rebook}</span>
-              </a>
+              <a className="btn" href={lang === 'ur' ? '/ur/book' : '/book'}>{k.rebook}</a>
             </p>
           </div>
         ) : (
@@ -88,15 +79,15 @@ export default function CancelBooking() {
                 {error}
               </p>
             )}
-            <button type="submit" className="btn-default" disabled={busy}>
-              <span>{busy ? k.busy : k.btn}</span>
+            <button type="submit" className="btn" disabled={busy}>
+              {busy ? k.busy : k.btn}
             </button>
             <p className="cancel-help">
               {k.lostA}
               <a href={buildWhatsAppUrl(`Hello ${brand}, I need to cancel my booking.`)} target="_blank" rel="noopener noreferrer">
                 {t.booking.whatsapp}
               </a>
-              {k.lostB}<a href={contact.topPhoneHref}>{contact.topPhone}</a>.
+              {k.lostB}<a href={`tel:${business.phone.tel}`}>{business.phone.show}</a>.
             </p>
           </form>
         )}

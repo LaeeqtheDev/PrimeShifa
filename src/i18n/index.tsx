@@ -1,19 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { en, type Content } from './en';
 import { ur } from './ur';
-import { translate } from './tr';
-export { translate };
 
 export type Lang = 'en' | 'ur';
 const KEY = 'ps-lang';
 const all: Record<Lang, Content> = { en, ur };
 
 function initial(): Lang {
+  // the public pages have one address per language, so the page decides
+  if (document.getElementById('app')?.dataset.app !== 'auto') return document.documentElement.lang === 'ur' ? 'ur' : 'en';
   try {
     const q = new URLSearchParams(window.location.search).get('lang');
     if (q === 'ur' || q === 'en') return q;
     const s = localStorage.getItem(KEY);
     if (s === 'ur' || s === 'en') return s;
+    if (window.location.pathname.startsWith('/staff/')) return 'ur'; // most staff read Urdu more easily
   } catch { /* storage can be blocked */ }
   return 'en'; // English is the default
 }
@@ -33,9 +34,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
     const el = document.documentElement;
     // the staff admin page is English only
     const eff: Lang = window.location.pathname.startsWith('/admin') ? 'en' : lang;
-    el.lang = eff;
+    el.lang = eff === 'en' ? 'en-PK' : 'ur';
     el.dir = all[eff].dir;
-    if (eff === 'ur') void import('./urdu-font'); // Nastaliq is large: only loaded for Urdu
+    if (eff === 'ur') void import('../site/urdu'); // Nastaliq is large: only loaded for Urdu
   }, [lang]);
 
   const value = useMemo<Ctx>(() => ({ lang, t: all[lang], setLang, toggle: () => setLang(lang === 'en' ? 'ur' : 'en') }), [lang, setLang]);
@@ -65,9 +66,4 @@ export function formatTime(slot: string, lang: Lang): string {
   const h24 = (h % 12) + (pm ? 12 : 0);
   const part = h24 < 4 ? 'رات' : h24 < 12 ? 'صبح' : h24 < 16 ? 'دوپہر' : h24 < 19 ? 'شام' : 'رات';
   return `${part} ${h}:${m[2]}`;
-}
-
-export function useTr() {
-  const { lang } = useLang();
-  return (s: string) => translate(lang, s);
 }

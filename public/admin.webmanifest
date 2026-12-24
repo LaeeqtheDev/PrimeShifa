@@ -1,13 +1,13 @@
 {
   "id": "/admin",
-  "name": "Prime Shifa Bookings",
-  "short_name": "PS Bookings",
-  "description": "Live bookings for Prime Shifa Home Care Nursing Service",
+  "name": "Prime Shifa Admin",
+  "short_name": "Prime Shifa",
+  "description": "Bookings and staff for Prime Shifa Home Care Nursing Service",
   "start_url": "/admin",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#023047",
-  "theme_color": "#023047",
+  "background_color": "#00275D",
+  "theme_color": "#00275D",
   "icons": [
     {
       "src": "/icon-192.png",
@@ -20,6 +20,12 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "launch_handler": {
