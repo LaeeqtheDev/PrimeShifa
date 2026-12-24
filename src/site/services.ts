@@ -1,4 +1,4 @@
-import { physioSession, procedureVisit, rupees, shiftRates, type Lang } from './facts';
+import { physioSession, procedureVisit, rupees, shiftRates, tests, type Lang } from './facts';
 
 type Words = {
   name: string;
@@ -492,6 +492,23 @@ export const services: Service[] = [
 ];
 
 export const bySlug = (slug: string) => services.find((s) => s.slug === slug);
+
+/** Very short price for a button: "Rs. 4,500 for 12 hours", "from Rs. 5,000", or "Ask for the price". */
+export function shortPrice(booking: string, lang: Lang): string {
+  const en = lang === 'en';
+  const from = (n: number) => (en ? `From ${rupees(n)}` : `${rupees(n)} سے`);
+  const test = tests.find((t) => TEST_OF[booking] === t.id);
+  if (test) return from(test.from);
+  const slug = services.find((s) => s.booking === booking)?.slug;
+  const r = shiftRates.find((x) => x.slug === slug);
+  if (r) return en ? `${rupees(r.h12)} for 12 hours` : `12 گھنٹے ${rupees(r.h12)}`;
+  if (slug === 'elder-care') return en ? `From ${rupees(2500)} for 12 hours` : `12 گھنٹے ${rupees(2500)} سے`;
+  if (slug === 'post-surgery-care') return en ? `Nurse ${rupees(3500)} for 12 hours` : `نرس 12 گھنٹے ${rupees(3500)}`;
+  if (slug === 'injections-iv-drip') return from(procedureVisit.from);
+  if (slug === 'physiotherapy') return en ? `${rupees(physioSession)} a session` : `${rupees(physioSession)} فی سیشن`;
+  return en ? 'Price on WhatsApp' : 'ریٹ واٹس ایپ پر';
+}
+const TEST_OF: Record<string, string> = { 'Digital X-Ray': 'xray', ECG: 'ecg', 'Holter Monitoring': 'holter', Ultrasound: 'us', 'Ultrasound Doppler': 'doppler', Echocardiography: 'echo', EEG: 'eeg' };
 
 /** Booking names that share a page with another test. */
 const EXTRA_NAMES: Record<string, { en: string; ur: string }> = {

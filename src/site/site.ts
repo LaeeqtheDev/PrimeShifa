@@ -1,5 +1,6 @@
 /* The only script public pages load: the live price sentence, the menu, old links and the chat assistant. */
-import '@fontsource-variable/anek-latin/standard.css';
+import '@fontsource/marcellus/latin-400.css';
+import '@fontsource-variable/sora';
 import './site.css';
 
 const money = (n: number) => `Rs. ${n.toLocaleString('en-US')}`;
@@ -38,6 +39,52 @@ for (const form of document.querySelectorAll<HTMLFormElement>('[data-ask]')) {
   void document.fonts?.ready.then(update);
 }
 
+/* ---- booking on the landing page: its code loads when someone scrolls near it or taps any Book button ---- */
+const slot = document.getElementById('app');
+const { appJs, appCss } = document.body.dataset;
+let asked = false;
+const loadBooking = () => {
+  if (asked || !slot || !appJs) return;
+  asked = true;
+  for (const href of (appCss ?? '').split(' ').filter(Boolean)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href }));
+  document.head.append(Object.assign(document.createElement('script'), { type: 'module', src: appJs }));
+};
+const openBooking = (detail: { service?: string; date?: string }) => {
+  // the form reads this if it is still loading, and listens for the event once it is there
+  (window as { bookPrefill?: object }).bookPrefill = detail;
+  loadBooking();
+  window.dispatchEvent(new CustomEvent('book:prefill', { detail }));
+  document.getElementById('appointment')!.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+};
+if (slot && appJs) {
+  new IntersectionObserver((e, o) => { if (e.some((x) => x.isIntersecting)) { loadBooking(); o.disconnect(); } }, { rootMargin: '900px' }).observe(slot);
+  document.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLElement>('[data-book-now]');
+    if (!b || e.metaKey || e.ctrlKey) return;
+    e.preventDefault();
+    openBooking({ service: b.dataset.bookNow });
+  });
+  const quick = document.querySelector<HTMLFormElement>('[data-quick]')!;
+  const days = [...quick.querySelectorAll<HTMLButtonElement>('[data-in]')];
+  for (const b of days) b.addEventListener('click', () => days.forEach((x) => x.setAttribute('aria-pressed', String(x === b))));
+  quick.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ahead = days.find((x) => x.getAttribute('aria-pressed') === 'true')!.dataset.in!;
+    // the day in Lahore, whatever the visitor's own time zone
+    const date = ahead ? new Date(Date.now() + 5 * 3_600_000 + Number(ahead) * 86_400_000).toISOString().slice(0, 10) : undefined;
+    openBooking({ service: (quick.elements.namedItem('service') as HTMLSelectElement).value, date });
+  });
+}
+
+// the floating WhatsApp button steps aside while a booking form is on screen, so it never covers a field or a button
+const float = document.querySelector('.wafloat');
+const showing = new Set<Element>();
+const forms = new IntersectionObserver((list) => {
+  for (const x of list) { if (x.isIntersecting) showing.add(x.target); else showing.delete(x.target); }
+  float?.classList.toggle('is-away', showing.size > 0);
+}, { rootMargin: '0px 0px -80px' });
+document.querySelectorAll('.quick, #app').forEach((x) => forms.observe(x));
+
 const menu = document.querySelector<HTMLDetailsElement>('.menu');
 if (menu) {
   document.addEventListener('click', (e) => { if (menu.open && !menu.contains(e.target as Node)) menu.open = false; });
@@ -45,7 +92,7 @@ if (menu) {
 }
 
 // links from the previous website (/#appointment, /#services, ?lang=ur ...)
-const OLD: Record<string, string> = { '#appointment': '/book', '#/book': '/book', '#services': '/services', '#plans': '/prices', '#founder': '/about', '#about': '/about', '#contact': '/contact', '#/privacy': '/privacy', '#/terms': '/terms' };
+const OLD: Record<string, string> = { '#/book': '/book', '#plans': '/prices', '#founder': '/about', '#about': '/about', '#contact': '/contact', '#/privacy': '/privacy', '#/terms': '/terms' };
 const followOld = () => { if (location.pathname === '/' && OLD[location.hash]) location.replace(OLD[location.hash]); };
 window.addEventListener('hashchange', followOld);
 followOld();

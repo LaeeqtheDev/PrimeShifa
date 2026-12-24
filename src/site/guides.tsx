@@ -64,30 +64,4 @@ export const guides: Guide[] = [
       </>
     ),
   },
-  {
-    slug: 'check-a-home-nurse', crumb: 'Checks', date: business.priceDate.iso, byline,
-    h1: 'What to check before a nurse comes to your home',
-    title: 'Hiring a Home Nurse in Lahore: 6 Things to Check First',
-    description: 'Six checks for any home nurse or agency in Lahore: ID, council licence, police certificate, experience, written rate and a replacement.',
-    body: (
-      <>
-        <p className="doc__answer">Before a nurse starts at your home, see their CNIC, their Pakistan Nursing and Midwifery Council (PNMC) licence and a police certificate. Then agree the rate in writing. Use this list with any agency, including us.</p>
-        <h2>The person</h2>
-        <ul>
-          <li>CNIC: does the photo match the person at the door?</li>
-          <li>PNMC licence: is it a nurse’s licence, and is it in date? PNMC used to be called PNC, so older cards may say that.</li>
-          <li>Police certificate: ask when it was issued.</li>
-          <li>Experience: for an ICU patient, ask for a letter from the hospital where they worked.</li>
-        </ul>
-        <h2>The arrangement</h2>
-        <ul>
-          <li>The rate, the hours and the start date, in a message you can keep.</li>
-          <li>Who comes if the nurse is ill or it does not work out.</li>
-        </ul>
-        <h2>On the first day</h2>
-        <p>Show the nurse the prescription and the medicines, and watch the first dose being given. Put the doctor’s number and 1122 where everyone can see them. Ask for a written note at the end of each shift: medicines given, readings, food and sleep.</p>
-        <p>Caretakers are not nurses and do not need a PNMC licence. They should not give injections.</p>
-      </>
-    ),
-  },
 ];

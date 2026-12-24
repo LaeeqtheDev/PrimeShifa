@@ -2,7 +2,8 @@
 import { Component, StrictMode, Suspense, lazy, type ComponentType, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ConvexProvider } from 'convex/react';
-import '@fontsource-variable/anek-latin/standard.css';
+import '@fontsource/marcellus/latin-400.css';
+import '@fontsource-variable/sora';
 import '../site/site.css';
 import './app.css';
 import { LangProvider } from '../i18n';

@@ -11,8 +11,9 @@
     "convex:deploy": "convex deploy"
   },
   "dependencies": {
-    "@fontsource-variable/anek-latin": "^5.3.1",
     "@fontsource-variable/noto-nastaliq-urdu": "^5.3.1",
+    "@fontsource-variable/sora": "^5.3.1",
+    "@fontsource/marcellus": "^5.3.1",
     "@types/web-push": "^3.6.4",
     "convex": "^1.52.0",
     "leaflet": "^1.9.4",

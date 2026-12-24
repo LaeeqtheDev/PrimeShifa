@@ -1,10 +1,11 @@
-/* Urdu pages: Nastaliq needs tall lines and normal letter spacing. Prices and numbers stay in Anek Latin. */
-:root:lang(ur) { --font-body: 'Anek Latin Variable', 'Noto Nastaliq Urdu Variable', serif; --wide: 100%; --text-hero: clamp(1.75rem, 3.6vw, 2.75rem); --text-section: clamp(1.75rem, 3.8vw, 2.75rem); --text-title: clamp(1.5rem, 2.4vw, 1.875rem); --text-ask: clamp(1.5rem, 3.4vw, 2.5rem); --text-md: 1rem; --text-lg: 1.125rem; --text-xl: 1.375rem; }
+/* Urdu pages: Nastaliq needs tall lines and normal letter spacing. Prices and numbers stay in the Latin faces. */
+:root:lang(ur) { --font-body: 'Sora Variable', 'Noto Nastaliq Urdu Variable', serif; --font-display: 'Marcellus', 'Noto Nastaliq Urdu Variable', serif; --text-hero: clamp(1.75rem, 3.6vw, 2.75rem); --text-section: clamp(1.625rem, 3.2vw, 2.375rem); --text-title: clamp(1.375rem, 2.2vw, 1.75rem); --text-ask: clamp(1.375rem, 3vw, 2.25rem); --text-xl: 1.25rem; }
 html:lang(ur) body { line-height: 2.1; }
 html:lang(ur) h1, html:lang(ur) h2 { line-height: 1.85; letter-spacing: 0; font-weight: 700; }
-html:lang(ur) h3, html:lang(ur) .btn, html:lang(ur) .hero__say p, html:lang(ur) .lead__price, html:lang(ur) .lead__text, html:lang(ur) .doc__answer, html:lang(ur) .ticks li, html:lang(ur) .tests th, html:lang(ur) .shift tbody th, html:lang(ur) .index li a, html:lang(ur) .riaz p, html:lang(ur) .scan p, html:lang(ur) .where__areas, html:lang(ur) .checks strong, html:lang(ur) .big a, html:lang(ur) .foot__who, html:lang(ur) .shift td::before { line-height: 2; letter-spacing: 0; }
+html:lang(ur) h3, html:lang(ur) .btn, html:lang(ur) .hero__say p, html:lang(ur) .lead__price, html:lang(ur) .lead__text, html:lang(ur) .doc__answer, html:lang(ur) .ticks li, html:lang(ur) .tests th, html:lang(ur) .shift tbody th, html:lang(ur) .index li a, html:lang(ur) .riaz p, html:lang(ur) .where__areas, html:lang(ur) .foot__who, html:lang(ur) .shift td::before { line-height: 2; letter-spacing: 0; }
 html:lang(ur) .ask__line { line-height: 2.2; letter-spacing: 0; }
 html:lang(ur) .ask select { padding-block: 0.35em 0.1em; line-height: 2; }
-html:lang(ur) .big a { font-size: clamp(1.25rem, 2.4vw, 1.75rem); }
 html:lang(ur) .where__areas { font-size: clamp(1.25rem, 2.6vw, 1.875rem); }
-html:lang(ur) .top__lang, html:lang(ur) blockquote { font-family: 'Anek Latin Variable', sans-serif; line-height: 1.4; }
+html:lang(ur) .top__lang, html:lang(ur) blockquote { font-family: 'Sora Variable', sans-serif; line-height: 1.4; }
+html:lang(ur) :is(.cards h3, .cards p, .facts b, .facts span, .book__say b, .rev__topics li, .chip, .quick select, .quick label, .bar) { line-height: 2; }
+html:lang(ur) .quick select { padding-block: 0; line-height: 2.6; }
