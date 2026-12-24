@@ -7,7 +7,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MONTH_DAYS, areas, business, physioSession, procedureVisit, rupees, shiftRates, tests, type Lang } from './facts';
 import { guides } from './guides';
 import { LEGAL_UPDATED, Privacy, Terms } from './legal';
-import { AboutPage, AppSlot, ContactPage, GuidePage, GuidesPage, Home, JoinPage, LegalPage, NotFoundPage, PricesPage, ServicePage, ServicesPage, Shell, homeFaqs, href, priceFaqs } from './pages';
+import { AboutPage, AppSlot, ContactPage, GuidePage, GuidesPage, JoinPage, LegalPage, NotFoundPage, PricesPage, ServicePage, ServicesPage, Shell, homeFaqs, href, priceFaqs } from './pages';
+import { Home } from './home';
 import { bySlug, priceOf, services, type Service } from './services';
 
 type Page = {
@@ -20,6 +21,8 @@ type Page = {
   alt?: string;
   app?: boolean;
   noindex?: boolean;
+  /** the booking form is on this page, but its code loads only when the visitor gets near it */
+  lazyApp?: boolean;
   schema?: object[];
   /** hide footer (app screens) */
   bare?: boolean;
@@ -91,7 +94,7 @@ function pages(site: string): Page[] {
     ...both('/', (l) => ({
       title: t(l, 'Home Nursing in Lahore with Prices | Prime Shifa', 'لاہور میں گھر پر نرسنگ اور ریٹ | پرائم شفا'),
       description: t(l, 'Nurses at home in Lahore from Rs. 3,500 for 12 hours, caretakers from Rs. 2,500, plus physiotherapy, X-ray and ECG. Open 24/7. Book on WhatsApp.', 'لاہور میں گھر پر نرس Rs. 3,500 اور کیئر ٹیکر Rs. 2,500 سے، 12 گھنٹے کے لیے۔ فزیوتھراپی، ایکسرے اور ای سی جی بھی۔ چوبیس گھنٹے۔ واٹس ایپ پر بُک کریں۔'),
-      body: <Home lang={l} />,
+      body: <Home lang={l} />, lazyApp: true,
       schema: [biz, { '@context': 'https://schema.org', '@type': 'WebSite', '@id': id(site, 'website'), name: business.short, url: `${site}/`, inLanguage: ['en', 'ur'], publisher: { '@id': id(site, 'business') } }, faqSchema(homeFaqs[l], l)],
     })),
     ...both('/prices', (l) => ({
@@ -115,7 +118,7 @@ function pages(site: string): Page[] {
     ),
     ...both('/about', (l) => ({
       title: t(l, 'About Riaz Ahmed and Prime Shifa, Lahore', 'ریاض احمد اور پرائم شفا، لاہور'),
-      description: t(l, 'Prime Shifa was founded in Johar Town by Riaz Ahmed after 13 years in healthcare. What we do, what we do not do, and how staff are checked.', 'پرائم شفا کی بنیاد ریاض احمد نے 13 سال کے تجربے کے بعد جوہر ٹاؤن میں رکھی۔ ہم کیا کرتے ہیں، کیا نہیں، اور اسٹاف کی جانچ کیسے ہوتی ہے۔'),
+      description: t(l, 'Prime Shifa was founded in Johar Town by Riaz Ahmed after 13 years in healthcare. What we do, what we do not do, and what families say.', 'پرائم شفا کی بنیاد ریاض احمد نے 13 سال کے تجربے کے بعد جوہر ٹاؤن میں رکھی۔ ہم کیا کرتے ہیں، کیا نہیں، اور گھر والے کیا کہتے ہیں۔'),
       body: <AboutPage lang={l} />, schema: [biz, crumbs(site, [home(l), [href(l, '/about'), t(l, 'About', 'ہمارے بارے میں')]])],
     })),
     ...both('/contact', (l) => ({
@@ -131,10 +134,11 @@ function pages(site: string): Page[] {
     })),
     ...both('/join', (l) => ({
       title: t(l, 'Home Nursing Jobs in Lahore | Prime Shifa', 'لاہور میں ہوم نرسنگ کی نوکریاں | پرائم شفا'),
-      description: t(l, 'Work as a home nurse, ICU nurse, caretaker or physiotherapist in Lahore. See the papers you need and send your details from your phone.', 'لاہور میں ہوم نرس، آئی سی یو نرس، کیئر ٹیکر یا فزیوتھراپسٹ کی نوکری۔ ضروری کاغذات دیکھیں اور فون سے اپنی معلومات بھیجیں۔'),
-      body: <JoinPage lang={l} />, app: true, schema: [crumbs(site, [home(l), [href(l, '/join'), t(l, 'Work with us', 'ہمارے ساتھ کام کریں')]])],
+      description: t(l, 'Work as a home nurse, ICU nurse, caretaker or physiotherapist in Lahore. Send your details from your phone.', 'لاہور میں ہوم نرس، آئی سی یو نرس، کیئر ٹیکر یا فزیوتھراپسٹ کی نوکری۔ فون سے اپنی معلومات بھیجیں۔'),
+      // for the team: Riaz shares this link himself, so it is not linked from the site or listed on Google
+      body: <JoinPage lang={l} />, app: true, noindex: true,
     })),
-    { path: '/guides', lang: 'en', title: 'Home Nursing Guides for Families in Lahore', description: 'What home nursing costs in Lahore, who to book, and what to check before a nurse comes to your home.', body: <GuidesPage />, schema: [crumbs(site, [home('en'), ['/guides', 'Guides']])] },
+    { path: '/guides', lang: 'en', title: 'Home Nursing Guides for Families in Lahore', description: 'What home nursing costs in Lahore, who to book, and how to pay less without cutting corners.', body: <GuidesPage />, schema: [crumbs(site, [home('en'), ['/guides', 'Guides']])] },
     ...guides.map((g): Page => ({
       path: `/guides/${g.slug}`, lang: 'en', title: g.title, description: g.description, body: <GuidePage g={g} />,
       schema: [
@@ -190,9 +194,10 @@ function html(p: Page, site: string, a: Assets): string {
     ...(p.app && !p.bare ? [`<script type="module" src="${a.app}"></script>`] : []),
     ...(p.schema ?? []).map((s) => `<script type="application/ld+json">${json(s)}</script>`),
   ].join('\n    ');
+  const data = p.lazyApp ? ` data-app-js="${a.app}" data-app-css="${a.appCss.join(' ')}"` : '';
   const inner = renderToStaticMarkup(p.bare ? <>{p.body}</> : <Shell lang={p.lang} path={p.path} alt={p.alt}>{p.body}</Shell>)
     .replace(/Rs\. (?=\d)/g, 'Rs.\u00a0'); // a price never splits over two lines
-  return `<!doctype html>\n<html lang="${p.lang === 'en' ? 'en-PK' : 'ur'}" dir="${p.lang === 'en' ? 'ltr' : 'rtl'}">\n  <head>\n    ${head}\n  </head>\n  <body${p.bare ? ' class="is-app"' : ''}>${inner}</body>\n</html>\n`;
+  return `<!doctype html>\n<html lang="${p.lang === 'en' ? 'en-PK' : 'ur'}" dir="${p.lang === 'en' ? 'ltr' : 'rtl'}">\n  <head>\n    ${head}\n  </head>\n  <body${p.bare ? ' class="is-app"' : ''}${data}>${inner}</body>\n</html>\n`;
 }
 
 /** Everything the build writes: [file path, contents]. */
@@ -229,7 +234,7 @@ function llms(site: string): string {
 - Address: ${business.street}, ${business.city} ${business.postcode}, Pakistan
 - Book: ${site}/book
 - Google reviews: ${business.reviews.rating} from ${business.reviews.count} reviews (${business.reviews.checked.en})
-- Staff: male and female. Identity, police certificate and licence are checked before anyone starts.
+- Staff: male and female
 
 ## Rates (PKR, ${business.priceDate.en})
 

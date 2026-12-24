@@ -9,7 +9,7 @@ const site = (env.VITE_SITE_URL || 'https://prime-shifa.vercel.app').replace(/\/
 const manifest = JSON.parse(readFileSync('dist/.vite/manifest.json', 'utf8'));
 const entry = (k) => manifest[k];
 const css = (k) => (entry(k).css ?? []).map((f) => `/${f}`);
-const latin = (entry('src/site/site.ts').assets ?? []).filter((f) => /anek-latin-latin-standard.*\.woff2$/.test(f)).map((f) => `/${f}`);
+const latin = (entry('src/site/site.ts').assets ?? []).filter((f) => /(sora-latin-wght|marcellus-latin-400).*\.woff2$/.test(f)).map((f) => `/${f}`);
 
 const files = renderSite(site, {
   site: `/${entry('src/site/site.ts').file}`,

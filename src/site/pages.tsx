@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
-import { ROLE_LABEL, STAFF_ROLES, requiredDocs } from '../../convex/staffRules';
-import { DOC_WORDS } from './staffWords';
+import { Reviews, Stars, WaIcon } from './home';
 import { MONTH_DAYS, areas, business, physioSession, procedureVisit, rupees, shiftRates, tests, waLink, type Lang } from './facts';
 import { guides, type Guide } from './guides';
 import { bySlug, priceOf, priceOnRequest, services, type Service } from './services';
@@ -10,7 +9,7 @@ export const href = (lang: Lang, path: string) => (lang === 'ur' ? `/ur${path ==
 /* ---------- words used by the shell and shared parts ---------- */
 const W = {
   en: {
-    skip: 'Skip to the content', menu: 'Menu', prices: 'Prices', services: 'Services', guides: 'Guides', about: 'About', contact: 'Contact', join: 'Work with us', book: 'Book a visit',
+    skip: 'Skip to the content', menu: 'Menu', prices: 'Prices', services: 'Services', guides: 'Guides', about: 'About', contact: 'Contact', reviews: 'Reviews', join: 'Work with us', book: 'Book a visit',
     whatsapp: 'WhatsApp', call: 'Call', other: 'اردو', home: 'Home',
     hours: 'Open 24 hours, 7 days a week', emergency: 'Prime Shifa is not an emergency service. In an emergency call 1122 or go to the nearest hospital.',
     privacy: 'Privacy Policy', terms: 'Terms', cancel: 'Cancel a booking', madeBy: 'Website managed by',
@@ -19,7 +18,7 @@ const W = {
     final: 'Final charges depend on the service and the patient’s location. We confirm them before the visit.',
   },
   ur: {
-    skip: 'مواد پر جائیں', menu: 'مینو', prices: 'ریٹ', services: 'خدمات', guides: 'رہنمائی', about: 'ہمارے بارے میں', contact: 'رابطہ', join: 'ہمارے ساتھ کام کریں', book: 'وزٹ بُک کریں',
+    skip: 'مواد پر جائیں', menu: 'مینو', prices: 'ریٹ', services: 'خدمات', guides: 'رہنمائی', about: 'ہمارے بارے میں', contact: 'رابطہ', reviews: 'ریویو', join: 'ہمارے ساتھ کام کریں', book: 'وزٹ بُک کریں',
     whatsapp: 'واٹس ایپ', call: 'کال کریں', other: 'English', home: 'ہوم',
     hours: 'چوبیس گھنٹے، ہفتے کے ساتوں دن', emergency: 'پرائم شفا ایمرجنسی سروس نہیں ہے۔ ایمرجنسی میں 1122 پر کال کریں یا قریبی ہسپتال جائیں۔',
     privacy: 'پرائیویسی پالیسی', terms: 'شرائط', cancel: 'بکنگ منسوخ کریں', madeBy: 'ویب سائٹ کا انتظام',
@@ -30,35 +29,36 @@ const W = {
 } as const;
 export const words = (lang: Lang) => W[lang];
 
-const Num = ({ children }: { children: ReactNode }) => <bdi dir="ltr" className="num">{children}</bdi>;
-const fromPrice = (n: number, lang: Lang) => (lang === 'en' ? <>from <Num>{rupees(n)}</Num></> : <><Num>{rupees(n)}</Num> سے</>);
-
-const WaIcon = () => (
-  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-    <path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.98L2 22l5.17-1.5A9.93 9.93 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.18-1.15l-.3-.18-3.07.9.92-2.99-.2-.31a8.2 8.2 0 1 1 6.83 3.73Zm4.5-6.14c-.25-.12-1.46-.72-1.68-.8-.23-.09-.39-.13-.56.12-.16.25-.63.8-.78.96-.14.17-.29.19-.53.07a6.7 6.7 0 0 1-3.35-2.93c-.25-.44.25-.4.72-1.35.08-.16.04-.3-.02-.43l-.76-1.82c-.2-.48-.4-.41-.55-.42h-.47a.9.9 0 0 0-.66.31c-.22.25-.86.84-.86 2.06 0 1.21.88 2.38 1 2.55.13.16 1.74 2.65 4.2 3.72 1.57.68 2.18.73 2.96.62.48-.07 1.46-.6 1.67-1.18.2-.57.2-1.07.14-1.17-.06-.11-.22-.17-.47-.3Z" />
-  </svg>
-);
+export const Num = ({ children }: { children: ReactNode }) => <bdi dir="ltr" className="num">{children}</bdi>;
+export const fromPrice = (n: number, lang: Lang) => (lang === 'en' ? <>from <Num>{rupees(n)}</Num></> : <><Num>{rupees(n)}</Num> سے</>);
 
 /* ---------- shell ---------- */
 export function Shell({ lang, path, alt, bare, children }: { lang: Lang; path: string; alt?: string; bare?: boolean; children: ReactNode }) {
   const w = W[lang];
   const h = (p: string) => href(lang, p);
   const nav: [string, string][] = [
-    [h('/prices'), w.prices], [h('/services'), w.services], ...(lang === 'en' ? ([['/guides', w.guides]] as [string, string][]) : []), [h('/about'), w.about], [h('/contact'), w.contact], [h('/join'), w.join],
+    [h('/'), w.home], [h('/services'), w.services], [h('/prices'), w.prices], [`${h('/')}#reviews`, w.reviews], [h('/about'), w.about], [h('/contact'), w.contact],
   ];
   return (
     <>
       <a className="skip" href="#main">{w.skip}</a>
+      <aside className="bar" aria-label={w.contact}>
+        <div className="wrap bar__in">
+          <a href={`tel:${business.phone.tel}`}><Num>{business.phone.show}</Num></a>
+          <span className="bar__where">{business.street}, {business.city}</span>
+          <a className="bar__rate" href={`${h('/')}#reviews`}><Stars /> <Num>{business.reviews.rating}</Num> <span>{lang === 'en' ? <>on Google<i> ({business.reviews.count} reviews)</i></> : <>گوگل پر<i> ({business.reviews.count} ریویو)</i></>}</span></a>
+        </div>
+      </aside>
       <header className="top">
         <div className="wrap top__in">
           <a className="top__logo" href={h('/')} aria-label={`${business.name}, ${w.home}`}>
             <img src="/brand/logo.svg" alt="" width={202} height={60} />
           </a>
           <nav className="top__nav" aria-label={w.menu}>
-            {nav.slice(0, -1).map(([to, label]) => <a key={to} href={to} aria-current={to === path ? 'page' : undefined}>{label}</a>)}
+            {nav.map(([to, label]) => <a key={to} href={to} aria-current={to === path ? 'page' : undefined}>{label}</a>)}
           </nav>
           {alt && <a className="top__lang" href={alt} hrefLang={lang === 'en' ? 'ur' : 'en'} lang={lang === 'en' ? 'ur' : 'en'}>{w.other}</a>}
-          <a className="btn btn--wa top__wa" href={waLink(lang === 'en' ? 'Hello Prime Shifa, I need care at home. My area is: ' : 'السلام علیکم پرائم شفا، مجھے گھر پر دیکھ بھال چاہیے۔ میرا علاقہ: ')}><WaIcon /><span>{w.whatsapp}</span></a>
+          <a className="btn top__book" href={path === h('/') ? '#appointment' : h('/book')}>{w.book}</a>
           <details className="menu">
             <summary aria-label={w.menu}><i /><i /></summary>
             <nav aria-label={w.menu}>
@@ -81,6 +81,7 @@ function Footer({ lang, path }: { lang: Lang; path: string }) {
   const group = (g: Service['group']) => services.filter((s) => s.group === g);
   return (
     <footer className="foot">
+      <a className="wafloat" href={waLink(lang === 'en' ? 'Hello Prime Shifa, I need care at home. My area is: ' : 'السلام علیکم پرائم شفا، مجھے گھر پر دیکھ بھال چاہیے۔ میرا علاقہ: ')} aria-label={lang === 'en' ? 'Chat with us on WhatsApp' : 'واٹس ایپ پر بات کریں'}><WaIcon size={30} /></a>
       <div className="wrap foot__in">
         <div className="foot__who">
           <img src="/brand/logo-white.svg" alt={business.name} width={296} height={88} loading="lazy" />
@@ -105,13 +106,12 @@ function Footer({ lang, path }: { lang: Lang; path: string }) {
         <div className="foot__end">
           <p>{w.emergency}</p>
           <ul>
-            <li><a href={h('/join')}>{w.join}</a></li>
             <li><a href="/cancel">{w.cancel}</a></li>
             <li><a href="/privacy">{w.privacy}</a></li>
             <li><a href="/terms">{w.terms}</a></li>
             <li><a href={business.instagram} rel="noopener">Instagram</a></li>
           </ul>
-          <p className="foot__made">{w.madeBy} <a href="https://northfoundry.co" rel="noopener">North Foundry</a>{path === href(lang, '/') && <span lang="en" dir="ltr">. Photograph: <a href="https://commons.wikimedia.org/wiki/File:Holding_my_grandmother%27s_hand_when_she_was_87_and_I_was_27.jpg" rel="noopener">Levi Clancy</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener">CC BY-SA 4.0</a></span>}</p>
+          <p className="foot__made">{w.madeBy} <a href="https://northfoundry.co" rel="noopener">North Foundry</a>{path === href(lang, '/') && <span lang="en" dir="ltr">. Photo of hands: <a href="https://commons.wikimedia.org/wiki/File:Holding_my_grandmother%27s_hand_when_she_was_87_and_I_was_27.jpg" rel="noopener">Levi Clancy</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener">CC BY-SA 4.0</a>. X-ray: <a href="https://commons.wikimedia.org/wiki/File:Chest_Xray_PA_3-8-2010.png" rel="noopener">Stillwaterising</a></span>}</p>
         </div>
       </div>
     </footer>
@@ -119,6 +119,9 @@ function Footer({ lang, path }: { lang: Lang; path: string }) {
 }
 
 /* ---------- shared parts ---------- */
+export const PHOTO: Record<string, string> = {
+  'icu-nurse': 'icu', 'registered-nurse': 'nurse', 'patient-caretaker': 'care', 'elder-care': 'elder', 'injections-iv-drip': 'drip', 'wound-dressing': 'wound', 'post-surgery-care': 'recovery', physiotherapy: 'physio', 'mother-baby-care': 'baby', 'doctor-home-visit': 'doctor', 'x-ray-at-home': 'xray',
+};
 const WHO = {
   en: { 'icu-nurse': 'an ICU nurse', 'registered-nurse': 'a registered nurse', 'patient-caretaker': 'a caretaker' },
   ur: { 'icu-nurse': 'آئی سی یو نرس', 'registered-nurse': 'رجسٹرڈ نرس', 'patient-caretaker': 'کیئر ٹیکر' },
@@ -126,7 +129,7 @@ const WHO = {
 const DAYS = [1, 2, 3, 5, 7, 10, 15, 30];
 
 /** The editable sentence. Works without script as a plain form that opens the booking page. */
-function AskLine({ lang, who = 'registered-nurse' }: { lang: Lang; who?: string }) {
+export function AskLine({ lang, who = 'registered-nurse' }: { lang: Lang; who?: string }) {
   const en = lang === 'en';
   const rate = shiftRates.find((r) => r.slug === who) ?? shiftRates[1];
   const Who = (
@@ -163,7 +166,7 @@ function AskLine({ lang, who = 'registered-nurse' }: { lang: Lang; who?: string 
   );
 }
 
-function ShiftTable({ lang, only }: { lang: Lang; only?: string }) {
+export function ShiftTable({ lang, only }: { lang: Lang; only?: string }) {
   const en = lang === 'en';
   const rows = shiftRates.filter((r) => !only || r.slug === only);
   const cell = (label: string, n: number, big?: boolean) => <td data-label={label} className={big ? 'is-big' : ''}><Num>{rupees(n)}</Num></td>;
@@ -184,7 +187,7 @@ function ShiftTable({ lang, only }: { lang: Lang; only?: string }) {
   );
 }
 
-function TestTable({ lang, slug }: { lang: Lang; slug?: string }) {
+export function TestTable({ lang, slug }: { lang: Lang; slug?: string }) {
   const en = lang === 'en';
   return (
     <table className="tests">
@@ -235,56 +238,6 @@ export function Faq({ items }: { items: readonly (readonly [string, string])[] }
   return <div className="faq">{items.map(([q, a]) => <details key={q}><summary><h3>{q}</h3></summary><p>{a}</p></details>)}</div>;
 }
 
-function Checks({ lang }: { lang: Lang }) {
-  const en = lang === 'en';
-  const list: [string, string][] = en
-    ? [
-        ['CNIC', 'Both sides, matched to the person'],
-        ['Police certificate', 'For everyone who enters a patient’s home'],
-        ['PNMC licence', 'For nurses, and it must be in date'],
-        ['Degree or diploma', 'For nurses, physiotherapists and technicians'],
-        ['Hospital experience letter', 'For ICU nurses'],
-      ]
-    : [
-        ['شناختی کارڈ', 'دونوں طرف، اور شخص سے ملا کر'],
-        ['پولیس سرٹیفکیٹ', 'ہر اس فرد کے لیے جو مریض کے گھر جائے'],
-        ['پی این ایم سی لائسنس', 'نرسوں کے لیے، اور تاریخ باقی ہو'],
-        ['ڈگری یا ڈپلومہ', 'نرس، فزیوتھراپسٹ اور ٹیکنیشن کے لیے'],
-        ['ہسپتال کا تجربہ لیٹر', 'آئی سی یو نرسوں کے لیے'],
-      ];
-  return (
-    <section className="checks" id="checks">
-      <div className="wrap checks__in">
-        <h2>{en ? 'Nobody starts until their papers are checked' : 'کاغذات کی جانچ سے پہلے کوئی کام شروع نہیں کرتا'}</h2>
-        <ol>{list.map(([t, d]) => <li key={t}><strong>{t}</strong><span>{d}</span></li>)}</ol>
-      </div>
-    </section>
-  );
-}
-
-function Reviews({ lang }: { lang: Lang }) {
-  const en = lang === 'en';
-  const r = business.reviews;
-  return (
-    <section className="rev">
-      <div className="wrap rev__in">
-        <p className="rev__n"><Num>{r.rating}</Num></p>
-        <div>
-          <h2>{en ? `${r.count} people have reviewed us on Google` : `گوگل پر ${r.count} لوگوں نے ریویو دیا`}</h2>
-          <figure>
-            <blockquote lang="en" dir="ltr">
-              <p>I have used Prime Shifa Home Care &amp; Nursing Services three times, and every time my experience has been excellent. Their staff is highly professional, well-trained, cooperative, and punctual.</p>
-            </blockquote>
-            <figcaption>{en ? 'Atif Bhatti, Google review, December 2026' : 'عاطف بھٹی، گوگل ریویو، دسمبر 2026'}</figcaption>
-          </figure>
-          <p><a className="link" href={business.mapsUrl} rel="noopener">{en ? 'Read the reviews on Google' : 'گوگل پر ریویو پڑھیں'}</a></p>
-          <p className="fine">{en ? `Rating checked in ${r.checked.en}.` : `ریٹنگ ${r.checked.ur} میں دیکھی گئی۔`}</p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 export const homeFaqs: Record<Lang, [string, string][]> = {
   en: [
     ['How much does a nurse at home cost in Lahore?', 'With Prime Shifa a registered nurse is Rs. 3,500 for 12 hours and an ICU nurse is Rs. 4,500. A caretaker is Rs. 2,500. A single injection or drip visit is Rs. 1,000 to Rs. 2,500. The final charge depends on the service and your location.'],
@@ -303,78 +256,7 @@ export const homeFaqs: Record<Lang, [string, string][]> = {
 };
 
 /* ---------- pages ---------- */
-export function Home({ lang }: { lang: Lang }) {
-  const en = lang === 'en';
-  const h = (p: string) => href(lang, p);
-  return (
-    <>
-      <section className="hero">
-        <div className="wrap hero__in">
-          <div className="hero__say">
-            <h1>{en ? 'Home nursing in Lahore, priced upfront' : 'لاہور میں گھر پر نرسنگ، ریٹ پہلے سے واضح'}</h1>
-            <p>{en ? 'Nurses, caretakers, physiotherapy and X‑ray at your door, day or night.' : 'نرس، کیئر ٹیکر، فزیوتھراپی اور ایکسرے، دن رات آپ کے گھر پر۔'}</p>
-          </div>
-          <AskLine lang={lang} />
-        </div>
-      </section>
-
-      <section className="rates">
-        <div className="wrap">
-          <h2>{en ? 'What a nurse or caretaker costs' : 'نرس یا کیئر ٹیکر کا خرچ'}</h2>
-          <ShiftTable lang={lang} />
-          <p className="under">{en ? 'Male and female staff. ' : 'مرد اور خواتین اسٹاف۔ '}<a className="link" href={h('/prices')}>{en ? 'See every price' : 'تمام ریٹ دیکھیں'}</a></p>
-        </div>
-      </section>
-
-      <Checks lang={lang} />
-
-      <section className="scan">
-        <div className="wrap scan__in">
-          <div>
-            <h2>{en ? 'X-ray, ECG and ultrasound without the hospital trip' : 'ایکسرے، ای سی جی اور الٹراساؤنڈ، ہسپتال جائے بغیر'}</h2>
-            <p>{en ? 'The machine comes to the patient’s bed. Send the doctor’s request on WhatsApp and we will offer a time.' : 'مشین مریض کے بستر تک آتی ہے۔ ڈاکٹر کی پرچی واٹس ایپ کریں، ہم وقت بتا دیں گے۔'}</p>
-          </div>
-          <TestTable lang={lang} />
-        </div>
-      </section>
-
-      <Reviews lang={lang} />
-
-      <section className="visits">
-        <div className="wrap">
-          <h2>{en ? 'When you only need one visit' : 'جب صرف ایک وزٹ چاہیے'}</h2>
-          <ul className="big">
-            {services.filter((s) => s.group === 'visit').map((s) => <li key={s.slug}><a href={h(`/services/${s.slug}`)}>{s[lang].name}</a></li>)}
-          </ul>
-        </div>
-      </section>
-
-      <section className="riaz">
-        <div className="riaz__in">
-          <div className="riaz__say">
-            <h2>{en ? 'Founded by Riaz Ahmed, 13 years in healthcare' : 'بانی ریاض احمد، شعبۂ صحت میں 13 سال'}</h2>
-            <p>{en
-              ? 'Riaz worked in some of Lahore’s larger hospitals. He started Prime Shifa in Johar Town so that patients could have the same standard of nursing in their own homes.'
-              : 'ریاض نے لاہور کے بڑے ہسپتالوں میں کام کیا۔ انہوں نے جوہر ٹاؤن میں پرائم شفا اس لیے شروع کیا کہ مریضوں کو وہی معیار کی نرسنگ اپنے گھر پر ملے۔'}</p>
-            <p><a className="link" href={h('/about')}>{en ? 'More about Prime Shifa' : 'پرائم شفا کے بارے میں مزید'}</a></p>
-          </div>
-          <img className="riaz__pic" src="/photos/hands-1200.webp" srcSet="/photos/hands-720.webp 720w, /photos/hands-1200.webp 1200w, /photos/hands-1600.webp 1600w" sizes="(min-width: 60rem) 50vw, 100vw" width={1920} height={1277} loading="lazy" alt={en ? 'An older woman’s hand, with two gold rings, resting in a younger person’s hand' : 'ایک بزرگ خاتون کا ہاتھ ایک نوجوان کے ہاتھ میں'} />
-        </div>
-      </section>
-
-      <Where lang={lang} />
-
-      <section className="ques">
-        <div className="wrap ques__in">
-          <h2>{en ? 'Before you book' : 'بکنگ سے پہلے'}</h2>
-          <Faq items={homeFaqs[lang]} />
-        </div>
-      </section>
-    </>
-  );
-}
-
-function Where({ lang }: { lang: Lang }) {
+export function Where({ lang }: { lang: Lang }) {
   const en = lang === 'en';
   return (
     <section className="where" id="areas">
@@ -417,7 +299,8 @@ export function ServicePage({ lang, s }: { lang: Lang; s: Service }) {
   return (
     <>
       <section className="lead">
-        <div className="wrap lead__in">
+        <div className={`wrap lead__in ${PHOTO[s.slug] ? 'has-pic' : ''}`}>
+          {PHOTO[s.slug] && <img className="lead__pic" src={`/photos/${PHOTO[s.slug]}.webp`} alt="" width={760} height={740} />}
           <Crumbs lang={lang} trail={[[href(lang, '/services'), W[lang].services], [href(lang, `/services/${s.slug}`), t.name]]} />
           <h1>{en ? `${t.name}${/home/i.test(t.name) ? '' : ' at home'} in Lahore` : `لاہور میں ${/گھر/.test(t.name) ? '' : 'گھر پر '}${t.name}`}</h1>
           <p className="lead__price">{price ? <bdi>{price}</bdi> : priceOnRequest(lang)}</p>
@@ -442,7 +325,6 @@ export function ServicePage({ lang, s }: { lang: Lang; s: Service }) {
           <ul>{more.map((m) => <li key={m.slug}><a href={href(lang, `/services/${m.slug}`)}>{m[lang].name}</a></li>)}</ul>
         </aside>
       </div>
-      {s.group !== 'test' && <Checks lang={lang} />}
     </>
   );
 }
@@ -524,7 +406,7 @@ export function AboutPage({ lang }: { lang: Lang }) {
             <>
               <p className="doc__answer">Prime Shifa Home Care Nursing Service sends nurses, caretakers, physiotherapists and diagnostic staff to homes in Lahore. Riaz Ahmed founded it after 13 years in healthcare, including work in some of the city’s larger hospitals.</p>
               <h2>Why it exists</h2>
-              <p>Many patients leave hospital still needing dressings, injections or someone awake beside them at night. Families then look for a nurse through friends, without knowing the price or who will come. Prime Shifa puts both on the table first: the rate is on this website, and staff send us their papers before they start.</p>
+              <p>Many patients leave hospital still needing dressings, injections or someone awake beside them at night. Travelling back to a clinic every day is tiring and costly. Prime Shifa sends that care to the house instead, with the rates on this website so you know the cost before you call.</p>
               <h2>What we do not do</h2>
               <p>We are not an ambulance or an emergency service. In an emergency call 1122. We do not change a doctor’s treatment, and our nurses give only medicines a doctor has prescribed.</p>
             </>
@@ -532,7 +414,7 @@ export function AboutPage({ lang }: { lang: Lang }) {
             <>
               <p className="doc__answer">پرائم شفا ہوم کیئر نرسنگ سروس لاہور کے گھروں میں نرس، کیئر ٹیکر، فزیوتھراپسٹ اور ٹیسٹ کرنے والا عملہ بھیجتا ہے۔ اس کی بنیاد ریاض احمد نے شعبۂ صحت میں 13 سال کام کے بعد رکھی، جس میں شہر کے بڑے ہسپتالوں کا تجربہ بھی شامل ہے۔</p>
               <h2>یہ سروس کیوں شروع کی</h2>
-              <p>بہت سے مریض ہسپتال سے گھر آ جاتے ہیں مگر انہیں پٹی، انجکشن یا رات کو کسی کے جاگنے کی ضرورت رہتی ہے۔ گھر والے جاننے والوں سے نرس ڈھونڈتے ہیں اور نہ ریٹ کا پتہ ہوتا ہے، نہ یہ کہ کون آئے گا۔ پرائم شفا دونوں باتیں پہلے بتاتا ہے: ریٹ اس ویب سائٹ پر ہیں، اور اسٹاف کام سے پہلے اپنے کاغذات جمع کراتا ہے۔</p>
+              <p>بہت سے مریض ہسپتال سے گھر آ جاتے ہیں مگر انہیں پٹی، انجکشن یا رات کو کسی کے جاگنے کی ضرورت رہتی ہے۔ روز کلینک جانا تھکا دیتا ہے اور خرچ بھی بڑھاتا ہے۔ پرائم شفا وہی دیکھ بھال گھر پر بھیجتا ہے، اور ریٹ اس ویب سائٹ پر ہیں تاکہ کال سے پہلے آپ کو خرچ معلوم ہو۔</p>
               <h2>ہم کیا نہیں کرتے</h2>
               <p>ہم ایمبولینس یا ایمرجنسی سروس نہیں ہیں۔ ایمرجنسی میں 1122 پر کال کریں۔ ہم ڈاکٹر کا علاج نہیں بدلتے، اور ہماری نرسیں صرف ڈاکٹر کی لکھی ہوئی دوا دیتی ہیں۔</p>
             </>
@@ -540,7 +422,6 @@ export function AboutPage({ lang }: { lang: Lang }) {
           <BookBand lang={lang} />
         </div>
       </div>
-      <Checks lang={lang} />
       <Reviews lang={lang} />
     </>
   );
@@ -586,13 +467,7 @@ export function AppSlot({ lang, app, title, text, children }: { lang: Lang; app:
 export function JoinPage({ lang }: { lang: Lang }) {
   const en = lang === 'en';
   return (
-    <AppSlot lang={lang} app="join" title={en ? 'Nursing jobs at Prime Shifa' : 'پرائم شفا میں نرسنگ کی نوکری'} text={en ? 'For ICU nurses, registered nurses, caretakers, physiotherapists and technicians in Lahore. Send your details; we reply on WhatsApp.' : 'لاہور میں آئی سی یو نرس، رجسٹرڈ نرس، کیئر ٹیکر، فزیوتھراپسٹ اور ٹیکنیشن کے لیے۔ اپنی معلومات بھیجیں، ہم واٹس ایپ پر جواب دیں گے۔'}>
-      <aside className="papers">
-        <h2>{en ? 'Papers you will need' : 'کون سے کاغذات چاہییں'}</h2>
-        <p>{en ? 'You do not send these now. If we ask you to join, you get a private link and can take the photos with your phone.' : 'یہ ابھی نہیں بھیجنے۔ اگر ہم نے آپ کو بلایا تو ایک نجی لنک ملے گا، جہاں آپ فون سے تصویریں لے کر بھیج سکتے ہیں۔'}</p>
-        <dl>{STAFF_ROLES.map((r) => <div key={r}><dt>{en ? ROLE_LABEL[r] : DOC_WORDS.ur.roles[r]}</dt><dd>{requiredDocs(r).filter((d) => d !== 'cnic-back').map((d) => (d === 'cnic-front' ? (en ? 'CNIC' : 'شناختی کارڈ') : DOC_WORDS[lang].docs[d].name)).join(en ? ', ' : '، ')}</dd></div>)}</dl>
-      </aside>
-    </AppSlot>
+    <AppSlot lang={lang} app="join" title={en ? 'Nursing jobs at Prime Shifa' : 'پرائم شفا میں نرسنگ کی نوکری'} text={en ? 'For ICU nurses, registered nurses, caretakers, physiotherapists and technicians in Lahore. Send your details; we reply on WhatsApp.' : 'لاہور میں آئی سی یو نرس، رجسٹرڈ نرس، کیئر ٹیکر، فزیوتھراپسٹ اور ٹیکنیشن کے لیے۔ اپنی معلومات بھیجیں، ہم واٹس ایپ پر جواب دیں گے۔'} />
   );
 }
 

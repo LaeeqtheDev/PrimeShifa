@@ -47,6 +47,20 @@ export const tests = [
   { id: 'holter', slug: 'ecg-holter-at-home', from: 25000, appointment: true, en: 'Holter monitoring', ur: 'ہولٹر مانیٹرنگ' },
 ] as const;
 
+/** Real Google reviews, word for word as Google shows them. "…" is where Google cuts the text off. */
+export const reviews: { name: string; when: { en: string; ur: string }; text: string }[] = [
+  { name: 'Atif Bhatti', when: { en: 'December 2026', ur: 'دسمبر 2026' }, text: 'I have used Prime Shifa Home Care & Nursing Services three times, and every time my experience has been excellent. Their staff is highly professional, well-trained, cooperative, and punctual. They always provide services on time with great …' },
+  { name: 'Syed Laeeq Ahmed', when: { en: 'June 2026', ur: 'جون 2026' }, text: 'I am extremely grateful to Prime Shifa Home Care Nursing Service for the outstanding care provided to my father. A special thanks to Riaz Ahmed, who personally managed my father’s wound care with exceptional professionalism, dedication, and …' },
+  { name: 'Muneera Tabassum', when: { en: 'October 2026', ur: 'اکتوبر 2026' }, text: 'Excellent Service – Prime Shifa Healthcare. I am extremely satisfied with the services of Prime Shifa Healthcare. …' },
+  { name: 'Iqra Iqranoreen', when: { en: 'October 2026', ur: 'اکتوبر 2026' }, text: 'Excellent Personal Care and Professional Nursing Service …' },
+];
+/** What reviewers mention most, as counted by Google. */
+export const reviewTopics = [
+  { n: 9, en: 'punctuality', ur: 'وقت کی پابندی' },
+  { n: 7, en: 'compassionate team', ur: 'ہمدرد ٹیم' },
+  { n: 5, en: 'helpful nurses', ur: 'مددگار نرسیں' },
+] as const;
+
 export const areas: { en: string; ur: string }[] = [
   { en: 'Johar Town', ur: 'جوہر ٹاؤن' },
   { en: 'DHA', ur: 'ڈی ایچ اے' },
