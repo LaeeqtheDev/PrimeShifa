@@ -2,15 +2,15 @@
 import '@fontsource/marcellus/latin-400.css';
 import '@fontsource-variable/sora';
 import './site.css';
+import { picker } from './picker';
+
+document.querySelectorAll<HTMLSelectElement>('select[data-picker]').forEach(picker);
 
 const money = (n: number) => `Rs. ${n.toLocaleString('en-US')}`;
 
 for (const form of document.querySelectorAll<HTMLFormElement>('[data-ask]')) {
   const ur = form.dataset.lang === 'ur';
   const pick = (n: string) => form.elements.namedItem(n) as HTMLSelectElement;
-  const fit = document.createElement('span');
-  fit.className = 'ask__fit';
-  form.append(fit);
   const update = () => {
     const who = pick('who').selectedOptions[0];
     const hours = pick('hours').value;
@@ -27,16 +27,10 @@ for (const form of document.querySelectorAll<HTMLFormElement>('[data-ask]')) {
     wa.href = `${wa.href.split('?')[0]}?text=${encodeURIComponent(msg)}`;
     const book = form.querySelector<HTMLAnchorElement>('[data-book]')!;
     book.href = `${book.pathname}?${new URLSearchParams({ service: who.dataset.booking!, note: need })}`;
-    // a select is as wide as its longest option; size it to the words it shows so the sentence reads naturally
-    for (const s of form.querySelectorAll('select')) {
-      fit.textContent = s.selectedOptions[0].text;
-      s.style.inlineSize = `calc(${Math.ceil(fit.getBoundingClientRect().width)}px + 1.15em)`;
-    }
   };
   form.addEventListener('change', update);
   form.addEventListener('submit', (e) => { e.preventDefault(); location.href = form.querySelector<HTMLAnchorElement>('[data-book]')!.href; });
   update();
-  void document.fonts?.ready.then(update);
 }
 
 /* ---- booking on the landing page: its code loads when someone scrolls near it or taps any Book button ---- */
@@ -84,6 +78,34 @@ const forms = new IntersectionObserver((list) => {
   float?.classList.toggle('is-away', showing.size > 0);
 }, { rootMargin: '0px 0px -80px' });
 document.querySelectorAll('.quick, #app').forEach((x) => forms.observe(x));
+
+// gallery: pictures open full size, with arrows, keys and swipes
+const shot = document.querySelector<HTMLDialogElement>('.shot');
+if (shot) {
+  const all = [...document.querySelectorAll<HTMLAnchorElement>('[data-shot]')];
+  let now = 0;
+  const view = (i: number) => {
+    now = (i + all.length) % all.length;
+    const a = all[now];
+    const img = shot.querySelector('img')!;
+    img.src = a.href;
+    img.alt = a.dataset.caption!;
+    shot.querySelector('p')!.textContent = a.dataset.caption!;
+    shot.querySelector<HTMLElement>('[data-book-now]')!.dataset.bookNow = a.dataset.service!;
+  };
+  all.forEach((a, i) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); view(i); shot.showModal(); }));
+  shot.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    if (t === shot || t.closest('[data-close], [data-book-now]')) shot.close();
+    const step = t.closest<HTMLElement>('[data-step]');
+    if (step) view(now + Number(step.dataset.step));
+  });
+  const back = document.dir === 'rtl' ? 1 : -1;
+  shot.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') view(now + back); if (e.key === 'ArrowRight') view(now - back); });
+  let x0 = 0;
+  shot.addEventListener('pointerdown', (e) => { x0 = e.clientX; });
+  shot.addEventListener('pointerup', (e) => { const d = e.clientX - x0; if (Math.abs(d) > 60) view(now + (d > 0 ? back : -back)); });
+}
 
 const menu = document.querySelector<HTMLDetailsElement>('.menu');
 if (menu) {

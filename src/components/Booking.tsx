@@ -12,7 +12,8 @@ import {
   slotsFor,
 } from '../../convex/shared';
 import { business, rupees, shiftRates } from '../site/facts';
-import { bookingLabel, bySlug, services, shortPrice } from '../site/services';
+import { PHOTO, bookingLabel, bySlug, services, shortPrice } from '../site/services';
+import Calendar from './Calendar';
 import { api, convexClient } from '../lib/convex';
 import { Icon } from './Icon';
 import { formatDate, formatTime, useLang } from '../i18n';
@@ -68,14 +69,17 @@ const U = {
   en: {
     s1: 'Care', s2: 'Day and time', s3: 'Your details', change: 'Change', next: 'Next', back: 'Back', other: 'Another day', pickDay: 'Pick a day', pickTime: 'Pick a time',
     long: 'How long do you need them?', h12: '12 hours a day', h24: '24 hours a day', day: (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`, total: 'Total', final: 'We confirm the final charge before the visit.',
+    less: 'One day less', moreDays: 'One day more', week: '1 week', month: '1 month',
     more: 'Add email or notes', map: 'Show the map', loading: 'Checking free times…', none: 'No free times left on this day. Please pick another day.',
   },
   ur: {
     s1: 'خدمت', s2: 'دن اور وقت', s3: 'آپ کی معلومات', change: 'بدلیں', next: 'آگے', back: 'پیچھے', other: 'کوئی اور دن', pickDay: 'دن چنیں', pickTime: 'وقت چنیں',
     long: 'کتنے وقت کے لیے چاہیے؟', h12: 'روزانہ 12 گھنٹے', h24: 'روزانہ 24 گھنٹے', day: (n: number) => `${n} دن`, total: 'کل رقم', final: 'حتمی رقم ہم وزٹ سے پہلے بتا دیتے ہیں۔',
+    less: 'ایک دن کم', moreDays: 'ایک دن زیادہ', week: '1 ہفتہ', month: '1 مہینہ',
     more: 'ای میل یا نوٹ لکھیں', map: 'نقشہ دکھائیں', loading: 'خالی وقت دیکھے جا رہے ہیں…', none: 'اس دن کوئی خالی وقت نہیں بچا۔ براہِ کرم دوسرا دن چنیں۔',
   },
 };
+const photoFor = (service: string) => PHOTO[services.find((x) => x.booking === service)?.slug ?? ''] ?? (service === 'Holter Monitoring' ? 'talk' : 'bp');
 const rateFor = (service: string) => shiftRates.find((r) => bySlug(r.slug)?.booking === service);
 
 function BookingSection({
@@ -367,7 +371,7 @@ function BookingSection({
             <div className="bkf__care">
               {SERVICE_NAMES.filter((n) => groupOf(n) === group).map((n) => (
                 <button key={n} type="button" data-care={n} aria-pressed={form.service === n} onClick={() => { setForm((f) => ({ ...f, service: n })); setErrors({}); go(2); }}>
-                  <b>{bookingLabel(n, lang)}</b><small>{shortPrice(n, lang)}</small>
+                  <img src={`/photos/${photoFor(n)}-s.webp`} alt="" width={720} height={480} loading="lazy" /><span><b>{bookingLabel(n, lang)}</b><small>{shortPrice(n, lang)}</small></span>
                 </button>
               ))}
             </div>
@@ -380,9 +384,14 @@ function BookingSection({
             {rate && (
               <fieldset className="bkf__long">
                 <legend>{u.long}</legend>
-                <div className="bkf__row">
-                  {([12, 24] as const).map((h) => <button key={h} type="button" className="chip" aria-pressed={hours === h} onClick={() => setHours(h)}>{h === 12 ? u.h12 : u.h24}</button>)}
-                  <select aria-label={u.long} value={days} onChange={(e) => setDays(Number(e.target.value))}>{[1, 2, 3, 5, 7, 10, 15, 30].map((d) => <option key={d} value={d}>{u.day(d)}</option>)}</select>
+                <div className="seg">
+                  {([12, 24] as const).map((h) => <button key={h} type="button" aria-pressed={hours === h} onClick={() => setHours(h)}>{h === 12 ? u.h12 : u.h24}</button>)}
+                </div>
+                <div className="count">
+                  <button type="button" aria-label={u.less} disabled={days <= 1} onClick={() => setDays((n) => n - 1)}>−</button>
+                  <output aria-live="polite">{u.day(days)}</output>
+                  <button type="button" aria-label={u.moreDays} disabled={days >= 90} onClick={() => setDays((n) => n + 1)}>+</button>
+                  {[7, 30].map((n) => <button key={n} type="button" className="chip" aria-pressed={days === n} onClick={() => setDays(n)}>{n === 7 ? u.week : u.month}</button>)}
                 </div>
                 <p className="bkf__sum">{u.total} <strong><bdi dir="ltr">{rupees(sum)}</bdi></strong> <small>{u.final}</small></p>
               </fieldset>
@@ -393,7 +402,7 @@ function BookingSection({
                 {week.map((d) => <button key={d} type="button" data-day={d} aria-pressed={form.date === d} onClick={() => { setOther(false); pickDate(d); }}><b>{dayChip(d).top}</b><small>{dayChip(d).bottom}</small></button>)}
                 <button type="button" aria-pressed={other || (!!form.date && !inWeek)} onClick={() => setOther(true)}><b>{u.other}</b><small><Icon name="calendar" size={16} /></small></button>
               </div>
-              {(other || (form.date && !inWeek)) && <input {...at('date')} className="bkf__date" type="date" min={today} max={maxDate} value={form.date} aria-label={b.f.date} onChange={(e) => pickDate(e.target.value)} />}
+              {(other || (form.date && !inWeek)) && <Calendar lang={lang} value={form.date} min={today} max={maxDate} onPick={pickDate} />}
               {err('date')}
             </fieldset>
             {form.date && (

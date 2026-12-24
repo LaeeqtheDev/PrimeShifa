@@ -61,6 +61,22 @@ export const reviewTopics = [
   { n: 5, en: 'helpful nurses', ur: 'مددگار نرسیں' },
 ] as const;
 
+/**
+ * Gallery on the landing page. To show your own photos, put a large and a small ("-s") file in public/photos and list it here.
+ * These are licensed stock photos (Pexels), so the page says they are for illustration.
+ */
+export const gallery: { file: string; service: string; en: string; ur: string }[] = [
+  { file: 'visit', service: 'Registered Nurse', en: 'A check-up on the family sofa', ur: 'گھر کے صوفے پر معائنہ' },
+  { file: 'elder', service: 'Elder Care', en: 'Medicines on time', ur: 'وقت پر دوائیں' },
+  { file: 'newborn', service: 'Mother & Baby Care', en: 'The first weeks with a newborn', ur: 'نومولود کے ساتھ پہلے ہفتے' },
+  { file: 'arm', service: 'Physiotherapy', en: 'Getting strength back in an arm', ur: 'بازو کی طاقت واپس لانا' },
+  { file: 'caretaker', service: 'Patient Caretaker', en: 'Standing up safely', ur: 'محفوظ طریقے سے کھڑے ہونا' },
+  { file: 'bp', service: 'Registered Nurse', en: 'Blood pressure at home', ur: 'گھر پر بلڈ پریشر' },
+  { file: 'reading', service: 'Elder Care', en: 'Company in the afternoon', ur: 'دوپہر کا ساتھ' },
+  { file: 'recovery', service: 'Post-Surgery Care', en: 'Resting after surgery', ur: 'آپریشن کے بعد آرام' },
+  { file: 'talk', service: 'Doctor Home Visit', en: 'Going through the treatment plan', ur: 'علاج کا طریقہ سمجھنا' },
+];
+
 export const areas: { en: string; ur: string }[] = [
   { en: 'Johar Town', ur: 'جوہر ٹاؤن' },
   { en: 'DHA', ur: 'ڈی ایچ اے' },
