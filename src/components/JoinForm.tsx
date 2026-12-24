@@ -12,13 +12,13 @@ const T = {
     name: 'Full name', phone: 'WhatsApp number', role: 'Your work', rolePh: 'Choose one', gender: 'Gender', female: 'Female', male: 'Male', area: 'Area you live in', areaPh: 'For example Township', years: 'Years of experience',
     consentA: 'I agree that Prime Shifa keeps these details to contact me about work. See the ', privacy: 'Privacy Policy', send: 'Send my details', sending: 'Sending…',
     done: 'We have your details', doneText: 'If there is work for you, we will message this number on WhatsApp and send you a link for your documents.',
-    err: { name: 'Enter your full name.', phone: 'Enter a Pakistani number, like 0345 1234567.', role: 'Choose your work.', gender: 'Choose one.', area: 'Enter your area.', experienceYears: 'Enter a number from 0 to 60.', consent: 'Tick the box so we can contact you.', net: 'It did not send. Check your internet and try again.', LIMIT: 'We are getting many requests. Please message us on WhatsApp instead.', BOT: 'Please wait a moment and press the button again.' } as Record<string, string>,
+    err: { name: 'Enter your full name.', phone: 'Enter a Pakistani number, like 0345 1234567.', role: 'Choose your work.', gender: 'Choose one.', area: 'Enter your area.', experienceYears: 'Enter a number from 0 to 60.', consent: 'Tick the box so we can contact you.', net: 'It did not send. Try again, or message us on WhatsApp.', LIMIT: 'We are getting many requests. Please message us on WhatsApp instead.', BOT: 'Please wait a moment and press the button again.' } as Record<string, string>,
   },
   ur: {
     name: 'پورا نام', phone: 'واٹس ایپ نمبر', role: 'آپ کا کام', rolePh: 'منتخب کریں', gender: 'جنس', female: 'خاتون', male: 'مرد', area: 'رہائش کا علاقہ', areaPh: 'مثلاً ٹاؤن شپ', years: 'تجربہ (سال)',
     consentA: 'مجھے منظور ہے کہ پرائم شفا کام کے سلسلے میں رابطے کے لیے یہ معلومات رکھے۔ دیکھیں ', privacy: 'پرائیویسی پالیسی', send: 'میری معلومات بھیجیں', sending: 'بھیجا جا رہا ہے…',
     done: 'آپ کی معلومات مل گئیں', doneText: 'آپ کے لیے کام ہوا تو ہم اسی نمبر پر واٹس ایپ کریں گے اور کاغذات کے لیے لنک بھیجیں گے۔',
-    err: { name: 'اپنا پورا نام لکھیں۔', phone: 'پاکستانی نمبر لکھیں، مثلاً 0345 1234567۔', role: 'اپنا کام منتخب کریں۔', gender: 'ایک منتخب کریں۔', area: 'اپنا علاقہ لکھیں۔', experienceYears: '0 سے 60 تک کا عدد لکھیں۔', consent: 'رابطے کی اجازت کے لیے نشان لگائیں۔', net: 'نہیں بھیجا جا سکا۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔', LIMIT: 'اس وقت بہت سی درخواستیں آ رہی ہیں۔ براہِ کرم واٹس ایپ کریں۔', BOT: 'تھوڑا رک کر دوبارہ بٹن دبائیں۔' } as Record<string, string>,
+    err: { name: 'اپنا پورا نام لکھیں۔', phone: 'پاکستانی نمبر لکھیں، مثلاً 0345 1234567۔', role: 'اپنا کام منتخب کریں۔', gender: 'ایک منتخب کریں۔', area: 'اپنا علاقہ لکھیں۔', experienceYears: '0 سے 60 تک کا عدد لکھیں۔', consent: 'رابطے کی اجازت کے لیے نشان لگائیں۔', net: 'نہیں بھیجا جا سکا۔ دوبارہ کوشش کریں یا ہمیں واٹس ایپ کریں۔', LIMIT: 'اس وقت بہت سی درخواستیں آ رہی ہیں۔ براہِ کرم واٹس ایپ کریں۔', BOT: 'تھوڑا رک کر دوبارہ بٹن دبائیں۔' } as Record<string, string>,
   },
 };
 

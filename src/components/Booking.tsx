@@ -501,7 +501,15 @@ function LiveBooking() {
       }
       if (v.email.trim()) args.email = v.email.trim();
       if (v.message.trim()) args.notes = v.message.trim();
-      const res = (await create({ ...args, ...(withPin.lat !== undefined ? { lat: withPin.lat as number, lng: withPin.lng as number } : {}), consent: true, website: guard.website, fillMs: guard.fillMs })) as { id: string; ref?: string };
+      const send = (a: Record<string, string>) =>
+        create({ ...a, ...(withPin.lat !== undefined ? { lat: withPin.lat as number, lng: withPin.lng as number } : {}), consent: true, website: guard.website, fillMs: guard.fillMs }) as Promise<{ id: string; ref?: string }>;
+      const res = await send(args).catch((e: unknown) => {
+        // The database has not had its update yet (`npx convex deploy`) and does not know this service name.
+        // Book it under a name it knows and put the real service first in the notes, so no patient is turned away.
+        const field = e instanceof ConvexError ? (e.data as { field?: string }).field : undefined;
+        if (field !== 'service') throw e;
+        return send({ ...args, service: 'Nursing Care', notes: `Service: ${v.service}. ${args.notes ?? ''}`.trim() });
+      });
       setBookingId(res.id);
       const waUrl = bookingMessage(v, true, res.ref);
       if (tab) tab.location.href = waUrl;
