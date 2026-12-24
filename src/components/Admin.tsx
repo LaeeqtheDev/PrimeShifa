@@ -4,10 +4,14 @@ import { useAction, useMutation, useQuery } from 'convex/react';
 import { addDays, formatDateLabel, visitStartMs } from '../../convex/shared';
 import { api } from '../lib/convex';
 import { enablePush, pushState, setupPwa, type PushState } from '../lib/pwa';
-import { brand } from '../data';
-import { Icon } from './ui';
+import { business } from '../site/facts';
+import { Icon } from './Icon';
+import { StaffTab, useStaff, type StaffRow } from './AdminStaff';
+
+const brand = business.short;
 
 type Row = {
+  staffId?: string; staffName?: string; staffPhone?: string; staffToldAt?: number;
   id: string; ref?: string; cancelledBy?: 'patient' | 'clinic' | 'expired'; name: string; phone: string; email?: string; service: string; date: string; time: string;
   address?: string; lat?: number; lng?: number; notes?: string; status: 'confirmed' | 'cancelled'; created: number;
   confirmSentAt?: number; cancelNoticeSentAt?: number; verifiedAt?: number; holdUntil?: number; remindAt?: number; remindedAt?: number;
@@ -19,7 +23,7 @@ const todayISO = () => new Date(Date.now() + 5 * 3600 * 1000).toISOString().slic
 function waLink(b: Row) {
   const text =
     `Hello ${b.name}, your ${brand} home care visit is confirmed.\n\n` +
-    `Service: ${b.service}\nDate: ${formatDateLabel(b.date)}\nTime: ${b.time}\nAddress: ${b.address ?? ''}\n\n` +
+    `Service: ${b.service}\nDate: ${formatDateLabel(b.date)}\nTime: ${b.time}\nAddress: ${b.address ?? ''}\n${b.staffName ? `Coming to you: ${b.staffName}\n` : ''}\n` +
     `Please keep your phone nearby. To change or cancel, reply to this message.`;
   return `https://wa.me/${b.phone}?text=${encodeURIComponent(text)}`;
 }
@@ -48,6 +52,52 @@ function cancelLink(b: Row) {
     `Hello ${b.name}, we are sorry: we had to cancel your ${brand} visit for ${b.service} on ${formatDateLabel(b.date)} at ${b.time}.\n\n` +
     `We would be happy to find you another time. Reply here or call us and we will arrange it right away.`;
   return `https://wa.me/${b.phone}?text=${encodeURIComponent(text)}`;
+}
+
+/** Visit details for the nurse. Sent only after they are cleared and assigned. */
+function staffLink(b: Row) {
+  const text =
+    `${brand}: new visit for you.\n\nPatient: ${b.name}\nPhone: +${b.phone}\nService: ${b.service}\nDate: ${formatDateLabel(b.date)}\nTime: ${b.time}\nAddress: ${b.address ?? ''}\nMap: ${mapLink(b)}\n` +
+    `${b.notes ? `Notes: ${b.notes}\n` : ''}\nPlease reply OK to confirm.`;
+  return `https://wa.me/${b.staffPhone}?text=${encodeURIComponent(text)}`;
+}
+
+/** Who is going to this visit. Only people cleared for work are offered; the server checks it again. */
+function AssignStaff({ b, pass, staff }: { b: Row; pass: string; staff: StaffRow[] | null | undefined }) {
+  const assign = useMutation(api.bookings.adminAssignStaff);
+  const told = useMutation(api.bookings.adminMarkStaffTold);
+  const [err, setErr] = useState('');
+  const ready = (staff ?? []).filter((s) => s.canWork);
+  const current = staff?.find((s) => s.id === b.staffId);
+  const change = async (id: string) => {
+    setErr('');
+    try {
+      await assign({ token: pass, id: b.id, ...(id ? { staffId: id } : {}) });
+    } catch (e) {
+      setErr(errText(e, 'Could not save. Check your internet and try again.'));
+    }
+  };
+  if (!staff) return null;
+  if (!ready.length && !b.staffId) return <p className="bk-who bk-who--none"><Icon name="users" size={16} /> To send someone, first clear them for work in Staff.</p>;
+  return (
+    <div className="bk-who">
+      <label>
+        <span><Icon name="users" size={16} /> Who is going?</span>
+        <select value={b.staffId ?? ''} onChange={(e) => void change(e.target.value)}>
+          <option value="">Nobody yet</option>
+          {current && !current.canWork && <option value={current.id}>{current.name} (papers not in order)</option>}
+          {ready.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      </label>
+      {current && !current.canWork && <p className="admin-warn">{current.name} is no longer cleared for work. Choose someone else, or open Staff to see what is missing.</p>}
+      {b.staffId && b.staffPhone && (
+        <a className={`bk-chip ${b.staffToldAt ? 'is-set' : ''}`} href={staffLink(b)} target="_blank" rel="noopener noreferrer" onClick={() => void told({ token: pass, id: b.id }).catch(() => undefined)}>
+          <Icon name="whatsapp" size={16} filled /> {b.staffToldAt ? 'Details sent, send again' : `Send details to ${b.staffName!.split(' ')[0]}`}
+        </a>
+      )}
+      {err && <p className="admin-warn" role="alert">{err}</p>}
+    </div>
+  );
 }
 
 const clinicStamp = (ms: number) =>
@@ -109,7 +159,7 @@ function ReminderPanel({ b, pass, onDone }: { b: Row; pass: string; onDone: () =
   );
 }
 
-function BookingCard({ b, pass }: { b: Row; pass: string }) {
+function BookingCard({ b, pass, staff }: { b: Row; pass: string; staff: StaffRow[] | null | undefined }) {
   const cancel = useMutation(api.bookings.adminCancel);
   const markConfirmed = useMutation(api.bookings.adminMarkConfirmed);
   const markNotified = useMutation(api.bookings.adminMarkCancelNotified);
@@ -164,6 +214,7 @@ function BookingCard({ b, pass }: { b: Row; pass: string }) {
         )}
       </div>
 
+      {!cancelled && upcoming && <AssignStaff b={b} pass={pass} staff={staff} />}
       {!cancelled && (
         <div className="bk-tools">
           <a className="bk-tool" href={`tel:+${b.phone}`}><Icon name="phone" size={18} /><span>Call</span></a>
@@ -192,7 +243,7 @@ function BookingCard({ b, pass }: { b: Row; pass: string }) {
             rel="noopener noreferrer"
             onClick={() => void markConfirmed({ token: pass, id: b.id }).catch(() => undefined)}
           >
-            {b.confirmSentAt ? <><Icon name="check" size={18} /> Patient messaged · send again</> : <><Icon name="whatsapp" size={18} filled /> Confirm on WhatsApp</>}
+            {b.confirmSentAt ? <><Icon name="check" size={18} /> Patient messaged, send again</> : <><Icon name="whatsapp" size={18} filled /> Confirm on WhatsApp</>}
           </a>
         )}
         {tellPatient && (
@@ -203,7 +254,7 @@ function BookingCard({ b, pass }: { b: Row; pass: string }) {
             rel="noopener noreferrer"
             onClick={() => void markNotified({ token: pass, id: b.id }).catch(() => undefined)}
           >
-            {b.cancelNoticeSentAt ? <><Icon name="check" size={18} /> Told · send again</> : <><Icon name="whatsapp" size={18} filled /> Tell patient</>}
+            {b.cancelNoticeSentAt ? <><Icon name="check" size={18} /> Patient told, send again</> : <><Icon name="whatsapp" size={18} filled /> Tell patient</>}
           </a>
         )}
         {cancelled && <a className="bk-tool bk-callonly" href={`tel:+${b.phone}`}><Icon name="phone" size={18} /><span>Call</span></a>}
@@ -275,10 +326,11 @@ const timeKey = (t: string) => {
 };
 
 function exportCsv(rows: Row[]) {
-  const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const head = ['Code', 'Date', 'Time', 'Status', 'Name', 'Phone', 'Service', 'Address', 'Map', 'Notes'];
+  // a leading = + - @ would run as a formula when the file is opened in Excel
+  const esc = (v: unknown) => `"${String(v ?? '').replace(/^(?=[=+\-@\t])/, "'").replace(/"/g, '""')}"`;
+  const head = ['Code', 'Date', 'Time', 'Status', 'Name', 'Phone', 'Service', 'Staff', 'Address', 'Map', 'Notes'];
   const lines = rows.map((r) =>
-    [r.ref, r.date, r.time, r.status === 'cancelled' ? cancelLabel(r.cancelledBy) : 'Confirmed', r.name, `+${r.phone}`, r.service, r.address, mapLink(r), r.notes]
+    [r.ref, r.date, r.time, r.status === 'cancelled' ? cancelLabel(r.cancelledBy) : 'Confirmed', r.name, `+${r.phone}`, r.service, r.staffName, r.address, mapLink(r), r.notes]
       .map(esc)
       .join(','),
   );
@@ -290,7 +342,7 @@ function exportCsv(rows: Row[]) {
   URL.revokeObjectURL(a.href);
 }
 
-function List({ pass }: { pass: string }) {
+function List({ pass, staff }: { pass: string; staff: StaffRow[] | null | undefined }) {
   let rows: Row[] | undefined;
   rows = useQuery(api.bookings.adminList, { token: pass }) as Row[] | undefined;
   const seen = useRef<Set<string> | null>(null);
@@ -371,7 +423,7 @@ function List({ pass }: { pass: string }) {
   };
   const heading = (d: string) => (d === today ? 'Today' : d === tomorrow ? 'Tomorrow' : shortDay(d));
 
-  const card = (b: Row) => <BookingCard key={b.id} b={b} pass={pass} />;
+  const card = (b: Row) => <BookingCard key={b.id} b={b} pass={pass} staff={staff} />;
 
   const rangeChips: [Range, string][] = [
     ['upcoming', 'Upcoming'], ['today', 'Today'], ['tomorrow', 'Tomorrow'], ['week', 'Next 7 days'], ['past', 'Past'], ['all', 'All dates'],
@@ -437,7 +489,7 @@ function List({ pass }: { pass: string }) {
       </section>
 
       <div className="admin-resultbar">
-        <span>{shown.length} booking{shown.length === 1 ? '' : 's'}{range === 'custom' && (from || to) ? ` · ${from ? dayLabel(from) : 'start'} to ${to ? dayLabel(to) : 'end'}` : ''}</span>
+        <span>{shown.length} booking{shown.length === 1 ? '' : 's'}{range === 'custom' && (from || to) ? `, ${from ? dayLabel(from) : 'start'} to ${to ? dayLabel(to) : 'end'}` : ''}</span>
         <div>
           {filtered && <button type="button" onClick={reset}><Icon name="rotate" size={14} /> Clear filters</button>}
           <button type="button" onClick={() => exportCsv(shown)} disabled={!shown.length}><Icon name="download" size={14} /> Export CSV</button>
@@ -497,7 +549,7 @@ function AppTools({ pass }: { pass: string }) {
 
   return (
     <div className="admin-tools">
-      {state === 'off' && <button type="button" onClick={turnOn}>Turn on new-booking notifications</button>}
+      {state === 'off' && <button type="button" onClick={turnOn}>Turn on notifications</button>}
       {state === 'on' && <span className="admin-ok">Notifications are on for this device</span>}
       {state === 'nokey' && <span className="admin-hint">Notifications are not set up yet (add VITE_VAPID_PUBLIC_KEY, see README).</span>}
       {state === 'denied' && <span className="admin-warn">Notifications are blocked. Allow them in your browser or phone settings.</span>}
@@ -558,6 +610,43 @@ function ChangePassword({ token, forced, onChanged }: { token: string; forced: b
   );
 }
 
+type Tab = 'bookings' | 'staff';
+
+/** The two halves of the job, one thumb apart: a bar at the bottom of the phone switches between them. */
+function Desk({ pass }: { pass: string }) {
+  const staff = useStaff(pass);
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(window.location.search).get('tab') === 'staff' ? 'staff' : 'bookings'));
+  const go = (t: Tab) => {
+    setTab(t);
+    window.history.replaceState(null, '', t === 'staff' ? '/admin?tab=staff' : '/admin');
+    window.scrollTo(0, 0);
+  };
+  useEffect(() => {
+    // a tapped notification while the app is already open
+    const on = (e: MessageEvent) => { if (e.data?.type === 'open') go(String(e.data.url).includes('tab=staff') ? 'staff' : 'bookings'); };
+    navigator.serviceWorker?.addEventListener('message', on);
+    return () => navigator.serviceWorker?.removeEventListener('message', on);
+  }, []);
+  const waiting = staff?.filter((s) => s.stage === 'applied' || s.docs.some((d) => d.status === 'pending')).length ?? 0;
+  return (
+    <>
+      <PushNudge pass={pass} />
+      {tab === 'bookings' ? <List pass={pass} staff={staff} /> : <StaffTab pass={pass} staff={staff} />}
+      <nav className="tabs" aria-label="Sections">
+        <button type="button" aria-current={tab === 'bookings' ? 'page' : undefined} onClick={() => go('bookings')}><Icon name="calendar-check" size={22} /><span>Bookings</span></button>
+        <button type="button" aria-current={tab === 'staff' ? 'page' : undefined} onClick={() => go('staff')}><Icon name="users" size={22} /><span>Staff</span>{waiting > 0 && <b aria-label={`${waiting} waiting for you`}>{waiting}</b>}</button>
+      </nav>
+    </>
+  );
+}
+
+/** Shown at the top only while notifications are still off on this phone. */
+function PushNudge({ pass }: { pass: string }) {
+  const [off, setOff] = useState(false);
+  useEffect(() => { void pushState().then((s) => setOff(s === 'off')); }, []);
+  return off ? <AppTools pass={pass} /> : null;
+}
+
 export default function Admin() {
   const login = useAction(api.adminAuth.login);
   const logout = useMutation(api.adminData.logout);
@@ -568,7 +657,7 @@ export default function Admin() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    document.title = `Bookings | ${brand}`;
+    document.title = `${brand} admin`;
     localStorage.removeItem('ps-admin-key'); // old versions stored the password itself
     setupPwa();
   }, []);
@@ -602,24 +691,25 @@ export default function Admin() {
   };
 
   return (
-    <div className="legal-page admin-page">
-      <header className="legal-header">
-        <div className="container legal-header-inner">
-          <strong>{brand} bookings</strong>
+    <div className="screen admin-page">
+      <header className="admin-top">
+        <div className="admin-top__in">
+          <img src="/brand/logo-mark-white.svg" alt="" width={36} height={40} />
+          <strong>{brand}</strong>
           <span className="admin-headbtns">
-            <a href="/" className="legal-back">Website</a>
+            <a href="/" className="admin-headbtn">Website</a>
             {token && !forced && <button type="button" className="admin-headbtn" onClick={signOut}>Log out</button>}
           </span>
         </div>
       </header>
-      <main className="container admin-body">
+      <main className="admin-body">
         {!token ? (
           <form className="admin-login" onSubmit={onLogin}>
-            <h1>Clinic login</h1>
+            <h1>Sign in</h1>
             {msg && <p className="admin-error" role="alert">{msg}</p>}
             <label htmlFor="admin-pw" className="sr-only">Admin password</label>
             <input id="admin-pw" type="password" placeholder="Admin password" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="current-password" autoFocus />
-            <button type="submit" disabled={busy}>{busy ? 'Checking…' : 'Open bookings'}</button>
+            <button type="submit" disabled={busy}>{busy ? 'Checking…' : 'Sign in'}</button>
             <details className="admin-forgot">
               <summary>Forgot your password?</summary>
               <p>On the computer where the project lives, open a terminal in the project folder and run:</p>
@@ -632,12 +722,12 @@ export default function Admin() {
           <ChangePassword token={token} forced onChanged={(t) => { store(t); setForced(false); }} />
         ) : (
           <>
-            <AppTools pass={token} />
             <ErrorBoundary onBad={() => { localStorage.removeItem(KEY); setToken(''); setMsg('Your session ended. Please sign in again.'); }}>
-              <List pass={token} />
+              <Desk pass={token} />
             </ErrorBoundary>
             <details className="admin-pwbox">
-              <summary>Change password</summary>
+              <summary>Phone app and password</summary>
+              <AppTools pass={token} />
               <ChangePassword token={token} forced={false} onChanged={store} />
             </details>
           </>

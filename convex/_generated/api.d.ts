@@ -12,10 +12,14 @@ import type * as adminAuth from "../adminAuth.js";
 import type * as adminData from "../adminData.js";
 import type * as adminSession from "../adminSession.js";
 import type * as bookings from "../bookings.js";
+import type * as http from "../http.js";
 import type * as notify from "../notify.js";
 import type * as push from "../push.js";
 import type * as pushData from "../pushData.js";
 import type * as shared from "../shared.js";
+import type * as staff from "../staff.js";
+import type * as staffAccess from "../staffAccess.js";
+import type * as staffRules from "../staffRules.js";
 
 import type {
   ApiFromModules,
@@ -28,10 +32,14 @@ declare const fullApi: ApiFromModules<{
   adminData: typeof adminData;
   adminSession: typeof adminSession;
   bookings: typeof bookings;
+  http: typeof http;
   notify: typeof notify;
   push: typeof push;
   pushData: typeof pushData;
   shared: typeof shared;
+  staff: typeof staff;
+  staffAccess: typeof staffAccess;
+  staffRules: typeof staffRules;
 }>;
 
 /**

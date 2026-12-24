@@ -11,14 +11,17 @@ import {
   normalizePhone,
   slotsFor,
 } from '../../convex/shared';
-import { brand, contact } from '../data';
+import { business } from '../site/facts';
+import { bookingLabel, services } from '../site/services';
 import { api, convexClient } from '../lib/convex';
-import { Icon, Reveal, SectionTitle } from './ui';
+import { Icon } from './Icon';
 import { formatDate, formatTime, useLang } from '../i18n';
 import LocationPicker from './LocationPicker';
 
+const brand = business.short;
+
 export function buildWhatsAppUrl(text: string) {
-  return `https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${business.whatsapp}?text=${encodeURIComponent(text)}`;
 }
 
 type Values = {
@@ -35,6 +38,15 @@ type Values = {
   lng?: number;
 };
 const empty: Values = { name: '', phone: '', email: '', address: '', service: '', date: '', time: '', message: '', consent: false };
+
+/** /book?service=ECG&note=... (links on the service pages and the price sentence) fill the form in. */
+function fromLink(): Values {
+  const q = new URLSearchParams(window.location.search);
+  const service = q.get('service') ?? '';
+  return { ...empty, service: (SERVICE_NAMES as readonly string[]).includes(service) ? service : '', message: (q.get('note') ?? '').slice(0, 300) };
+}
+const GROUPS = { staff: { en: 'Staff at your home', ur: 'گھر پر اسٹاف' }, visit: { en: 'Single visits', ur: 'ایک وزٹ' }, test: { en: 'Tests at home', ur: 'گھر پر ٹیسٹ' } } as const;
+const groupOf = (name: string) => services.find((x) => x.booking === name)?.group ?? 'test';
 
 type SubmitResult = { ok: true; id?: string; ref?: string; waUrl?: string } | { ok: false; field?: string; message: string };
 type MessageStatus = 'pending' | 'sent' | 'failed' | 'skipped';
@@ -65,7 +77,7 @@ function BookingSection({
 }) {
   const { t, lang } = useLang();
   const b = t.booking;
-  const [form, setForm] = useState<Values>(empty);
+  const [form, setForm] = useState<Values>(fromLink);
   const [hp, setHp] = useState('');
   const openedAt = useRef(Date.now());
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -216,75 +228,23 @@ function BookingSection({
   };
 
   return (
-    <section className="booking stack" id="appointment">
-      <div className="container booking-grid">
-        <div className="booking-intro">
-          <SectionTitle
-            eyebrow={b.eyebrow}
-            title={b.title}
-            text={mode === 'live' ? b.textLive : b.textWa}
-          />
-          <p className="urgency-pill">
-            <span className="live-dot" aria-hidden="true" />
-            {nextSlot ? (
-              <>
-                {b.nextLabel} <strong>{nextSlot}</strong>
-              </>
-            ) : (
-              <>
-                {b.openLabel} <strong>{b.openValue}</strong>
-              </>
-            )}
-          </p>
-          <ul className="booking-info">
-            <li>
-              <span className="booking-info-icon">
-                <Icon name="whatsapp" size={22} filled />
-              </span>
-              <div>
-                <h3>{b.whatsapp}</h3>
-                <a href={buildWhatsAppUrl(`Hello ${brand}, I have a question.`)} target="_blank" rel="noopener noreferrer">
-                  <bdi dir="ltr">{contact.topPhone}</bdi>
-                </a>
-              </div>
-            </li>
-            <li>
-              <span className="booking-info-icon">
-                <Icon name="phone" size={22} />
-              </span>
-              <div>
-                <h3>{b.callUs}</h3>
-                <a href={contact.topPhoneHref}>{contact.topPhone}</a>
-              </div>
-            </li>
-            <li>
-              <span className="booking-info-icon">
-                <Icon name="calendar-check" size={22} />
-              </span>
-              <div>
-                <h3>{b.hoursTitle}</h3>
-                {b.hours.map((h) => (
-                  <p key={h}>{h}</p>
-                ))}
-              </div>
-            </li>
-          </ul>
-        </div>
-
-        <Reveal className="booking-card-wrap" delay={100}>
+    <div className="booking">
+        <p className="next-free">
+          {nextSlot ? <>{b.nextLabel} <strong>{nextSlot}</strong></> : <>{b.openLabel} <strong>{b.openValue}</strong></>}
+        </p>
           {done ? (
             <div className="booking-form booking-success" role="status">
               <span className="success-icon">
                 <Icon name="check" size={34} />
               </span>
-              <h3>{mode === 'live' ? b.ok.title : b.ok.almost}</h3>
+              <h2>{mode === 'live' ? b.ok.title : b.ok.almost}</h2>
               <p className="success-lead">
                 {mode === 'live' ? b.ok.lead(done.values.name.trim().split(' ')[0]) : b.ok.leadWa}
               </p>
               <dl className="success-details">
                 <div>
                   <dt>{b.ok.service}</dt>
-                  <dd>{t.services.items[SERVICE_NAMES.indexOf(done.values.service as (typeof SERVICE_NAMES)[number])]?.name ?? done.values.service}</dd>
+                  <dd>{bookingLabel(done.values.service, lang)}</dd>
                 </div>
                 <div>
                   <dt>{b.ok.date}</dt>
@@ -319,14 +279,14 @@ function BookingSection({
 
               <div className="success-actions">
                 <a
-                  className="btn-default"
+                  className="btn btn--wa"
                   href={done.waUrl ?? bookingMessage(done.values, mode === 'live', done.ref)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
                   <span>{mode === 'live' ? b.ok.sendBtn : b.ok.again}</span>
                 </a>
-                <button type="button" className="link-button" onClick={reset}>
+                <button type="button" className="btn btn--line" onClick={reset}>
                   {b.ok.another}
                 </button>
               </div>
@@ -388,10 +348,10 @@ function BookingSection({
                     <option value="" disabled>
                       {b.f.servicePh}
                     </option>
-                    {SERVICE_NAMES.map((s, i) => (
-                      <option key={s} value={s}>
-                        {t.services.items[i]?.name ?? s}
-                      </option>
+                    {(['staff', 'visit', 'test'] as const).map((g) => (
+                      <optgroup key={g} label={GROUPS[g][lang]}>
+                        {SERVICE_NAMES.filter((n) => groupOf(n) === g).map((n) => <option key={n} value={n}>{bookingLabel(n, lang)}</option>)}
+                      </optgroup>
                     ))}
                   </select>,
                 )}
@@ -466,7 +426,7 @@ function BookingSection({
               )}
 
               <div className="form-actions">
-                <button type="submit" className="btn-default btn-whatsapp" disabled={busy}>
+                <button type="submit" className="btn btn--wa" disabled={busy}>
                   <span>
                     {mode === 'live' ? (
                       <>
@@ -482,9 +442,7 @@ function BookingSection({
               </div>
             </form>
           )}
-        </Reveal>
-      </div>
-    </section>
+    </div>
   );
 }
 
@@ -543,7 +501,15 @@ function LiveBooking() {
       }
       if (v.email.trim()) args.email = v.email.trim();
       if (v.message.trim()) args.notes = v.message.trim();
-      const res = (await create({ ...args, ...(withPin.lat !== undefined ? { lat: withPin.lat as number, lng: withPin.lng as number } : {}), consent: true, website: guard.website, fillMs: guard.fillMs })) as { id: string; ref?: string };
+      const send = (a: Record<string, string>) =>
+        create({ ...a, ...(withPin.lat !== undefined ? { lat: withPin.lat as number, lng: withPin.lng as number } : {}), consent: true, website: guard.website, fillMs: guard.fillMs }) as Promise<{ id: string; ref?: string }>;
+      const res = await send(args).catch((e: unknown) => {
+        // The database has not had its update yet (`npx convex deploy`) and does not know this service name.
+        // Book it under a name it knows and put the real service first in the notes, so no patient is turned away.
+        const field = e instanceof ConvexError ? (e.data as { field?: string }).field : undefined;
+        if (field !== 'service') throw e;
+        return send({ ...args, service: 'Nursing Care', notes: `Service: ${v.service}. ${args.notes ?? ''}`.trim() });
+      });
       setBookingId(res.id);
       const waUrl = bookingMessage(v, true, res.ref);
       if (tab) tab.location.href = waUrl;

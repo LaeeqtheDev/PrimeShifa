@@ -26,7 +26,10 @@ self.addEventListener('notificationclick', (event) => {
       const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       // the admin app is already open (installed app or a browser tab): bring it to the front
       for (const c of list) {
-        if (new URL(c.url).origin === self.location.origin && c.url.includes('/admin') && 'focus' in c) return c.focus();
+        if (new URL(c.url).origin === self.location.origin && c.url.includes('/admin') && 'focus' in c) {
+          c.postMessage({ type: 'open', url: target });
+          return c.focus();
+        }
       }
       // closed: open it. Inside the installed app's scope this launches the app, not a browser tab.
       return self.clients.openWindow(target);

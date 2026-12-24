@@ -5,13 +5,32 @@
 const CLINIC_UTC_OFFSET_MINUTES = 5 * 60;
 
 export const SERVICE_NAMES = [
+  'ICU Nurse',
+  'Registered Nurse',
+  'Patient Caretaker',
   'Elder Care',
-  'Patient Care at Home',
+  'Injections & IV Drip',
   'Wound Dressing',
-  'Nursing Care',
-  'Mother & Baby Care',
+  'Catheter & NG Tube Care',
   'Post-Surgery Care',
+  'Physiotherapy',
+  'Mother & Baby Care',
+  'Doctor Home Visit',
+  'Digital X-Ray',
+  'ECG',
+  'Holter Monitoring',
+  'Ultrasound',
+  'Ultrasound Doppler',
+  'Echocardiography',
+  'EEG',
 ] as const;
+
+/** Names the previous website used. Still accepted so a page left open during an update can finish its booking. */
+export const LEGACY_SERVICE_NAMES = ['Patient Care at Home', 'Nursing Care'] as const;
+
+export function isKnownService(name: string): boolean {
+  return (SERVICE_NAMES as readonly string[]).includes(name) || (LEGACY_SERVICE_NAMES as readonly string[]).includes(name);
+}
 
 /** Open 24/7: one slot every hour, every day. */
 export const ALL_SLOTS: readonly string[] = Array.from({ length: 24 }, (_, h) => {

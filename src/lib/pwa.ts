@@ -15,7 +15,7 @@ export function setupPwa() {
   add('link', { rel: 'manifest', href: '/admin.webmanifest' });
   add('link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' });
   add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
-  add('meta', { name: 'apple-mobile-web-app-title', content: 'PS Bookings' });
+  add('meta', { name: 'apple-mobile-web-app-title', content: 'Prime Shifa' });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 

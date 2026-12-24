@@ -2,17 +2,18 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalMutation, internalQuery, mutation, query, type QueryCtx } from './_generated/server';
 import { requireSession } from './adminSession';
+import { staffReadiness } from './staffAccess';
 import {
   GLOBAL_BURST_LIMIT,
   MAX_CREATED_PER_PHONE_PER_HOUR,
   MAX_UNCONFIRMED_PER_PHONE,
   MAX_UPCOMING_PER_PHONE,
   REMIND_BEFORE_MINUTES,
-  SERVICE_NAMES,
   SLOT_CAPACITY,
   checkBookable,
   clinicNow,
   holdUntilMs,
+  isKnownService,
   isLive,
   isValidDate,
   normalizePhone,
@@ -93,7 +94,7 @@ export const create = mutation({
       fail('INVALID', 'Please enter a valid email.', 'email');
     }
 
-    if (!(SERVICE_NAMES as readonly string[]).includes(args.service)) {
+    if (!isKnownService(args.service)) {
       fail('INVALID', 'Please choose a service.', 'service');
     }
 
@@ -334,8 +335,18 @@ export const adminList = query({
   handler: async (ctx, { token }) => {
     await requireSession(ctx, token);
     const rows = await ctx.db.query('bookings').order('desc').take(300);
+    const people = new Map<string, { name: string; phone: string }>();
+    for (const b of rows) {
+      if (!b.staffId || people.has(b.staffId)) continue;
+      const s = await ctx.db.get(b.staffId);
+      if (s) people.set(b.staffId, { name: s.name, phone: s.phone });
+    }
     return rows.map((b) => ({
       id: b._id,
+      staffId: b.staffId && people.has(b.staffId) ? b.staffId : undefined,
+      staffName: b.staffId ? people.get(b.staffId)?.name : undefined,
+      staffPhone: b.staffId ? people.get(b.staffId)?.phone : undefined,
+      staffToldAt: b.staffToldAt,
       ref: b.ref,
       name: b.name,
       phone: b.phone,
@@ -420,6 +431,39 @@ export const adminSetReminder = mutation({
     await ctx.db.patch(id, { remindAt: when, remindedAt: undefined });
     await ctx.scheduler.runAt(when, internal.push.notifyReminder, { bookingId: id, remindAt: when });
     return { remindAt: when };
+  },
+});
+
+/**
+ * Gives a visit to a member of staff (or takes it back with staffId left out).
+ * Refuses anyone whose documents are not all approved and in date: this is the rule that
+ * nobody starts work before their papers are checked, so it lives on the server.
+ */
+export const adminAssignStaff = mutation({
+  args: { token: v.string(), id: v.id('bookings'), staffId: v.optional(v.id('staff')) },
+  handler: async (ctx, { token, id, staffId }) => {
+    await requireSession(ctx, token);
+    const b = await ctx.db.get(id);
+    if (!b || b.status !== 'confirmed') fail('INVALID', 'Only an active visit can be given to someone.');
+    if (!staffId) {
+      await ctx.db.patch(id, { staffId: undefined, staffToldAt: undefined });
+      return;
+    }
+    const s = await ctx.db.get(staffId);
+    if (!s) fail('NOT_FOUND', 'That person is no longer on your staff list.');
+    const { canWork } = await staffReadiness(ctx, s);
+    if (!canWork) fail('NOT_CLEARED', `${s.name} is not cleared for work yet. Approve their documents first.`);
+    if (b.staffId !== staffId) await ctx.db.patch(id, { staffId, staffToldAt: undefined });
+  },
+});
+
+/** The clinic opened WhatsApp to send the visit details to the assigned person. */
+export const adminMarkStaffTold = mutation({
+  args: { token: v.string(), id: v.id('bookings') },
+  handler: async (ctx, { token, id }) => {
+    await requireSession(ctx, token);
+    const b = await ctx.db.get(id);
+    if (b?.staffId) await ctx.db.patch(id, { staffToldAt: Date.now() });
   },
 });
 
