@@ -112,3 +112,11 @@ export const notifyNewBooking = internalAction({
     );
   },
 });
+
+/** Staff news for the admin phone: someone asked to join, or finished sending documents. */
+export const notifyStaff = internalAction({
+  args: { title: v.string(), body: v.string(), tag: v.string() },
+  handler: async (ctx, { title, body, tag }): Promise<void> => {
+    await pushAll(ctx, JSON.stringify({ title, body, tag, url: '/admin?tab=staff' }));
+  },
+});
