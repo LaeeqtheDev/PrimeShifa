@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import { Reviews, Stars, WaIcon } from './home';
+import { Reviews, ServiceTiles, Stars, WaIcon } from './home';
 import { MONTH_DAYS, areas, business, physioSession, procedureVisit, rupees, shiftRates, tests, waLink, type Lang } from './facts';
 import { guides, type Guide } from './guides';
-import { bySlug, priceOf, priceOnRequest, services, type Service } from './services';
+import { PHOTO, bySlug, priceOf, priceOnRequest, services, type Service } from './services';
 
 export const href = (lang: Lang, path: string) => (lang === 'ur' ? `/ur${path === '/' ? '' : path}` : path);
 
@@ -119,9 +119,6 @@ function Footer({ lang, path }: { lang: Lang; path: string }) {
 }
 
 /* ---------- shared parts ---------- */
-export const PHOTO: Record<string, string> = {
-  'icu-nurse': 'icu', 'registered-nurse': 'nurse', 'patient-caretaker': 'care', 'elder-care': 'elder', 'injections-iv-drip': 'drip', 'wound-dressing': 'wound', 'post-surgery-care': 'recovery', physiotherapy: 'physio', 'mother-baby-care': 'baby', 'doctor-home-visit': 'doctor', 'x-ray-at-home': 'xray',
-};
 const WHO = {
   en: { 'icu-nurse': 'an ICU nurse', 'registered-nurse': 'a registered nurse', 'patient-caretaker': 'a caretaker' },
   ur: { 'icu-nurse': 'آئی سی یو نرس', 'registered-nurse': 'رجسٹرڈ نرس', 'patient-caretaker': 'کیئر ٹیکر' },
@@ -133,18 +130,18 @@ export function AskLine({ lang, who = 'registered-nurse' }: { lang: Lang; who?: 
   const en = lang === 'en';
   const rate = shiftRates.find((r) => r.slug === who) ?? shiftRates[1];
   const Who = (
-    <span className="pick"><select name="who" defaultValue={rate.slug} aria-label={en ? 'Who you need' : 'کون چاہیے'}>
+    <span className="pick"><select name="who" data-picker defaultValue={rate.slug} aria-label={en ? 'Who you need' : 'کون چاہیے'}>
       {shiftRates.map((r) => <option key={r.slug} value={r.slug} data-h12={r.h12} data-h24={r.h24} data-booking={bySlug(r.slug)!.booking}>{WHO[lang][r.slug]}</option>)}
     </select></span>
   );
   const Hours = (
-    <span className="pick"><select name="hours" defaultValue="12" aria-label={en ? 'Hours a day' : 'روزانہ گھنٹے'}>
+    <span className="pick"><select name="hours" data-picker defaultValue="12" aria-label={en ? 'Hours a day' : 'روزانہ گھنٹے'}>
       <option value="12">{en ? '12 hours' : '12 گھنٹے'}</option>
       <option value="24">{en ? '24 hours' : '24 گھنٹے'}</option>
     </select></span>
   );
   const Days = (
-    <span className="pick"><select name="days" defaultValue="7" aria-label={en ? 'Number of days' : 'کتنے دن'}>
+    <span className="pick"><select name="days" data-picker defaultValue="7" aria-label={en ? 'Number of days' : 'کتنے دن'}>
       {DAYS.map((d) => <option key={d} value={d}>{en ? `${d} ${d === 1 ? 'day' : 'days'}` : `${d} دن`}</option>)}
     </select></span>
   );
@@ -300,7 +297,7 @@ export function ServicePage({ lang, s }: { lang: Lang; s: Service }) {
     <>
       <section className="lead">
         <div className={`wrap lead__in ${PHOTO[s.slug] ? 'has-pic' : ''}`}>
-          {PHOTO[s.slug] && <img className="lead__pic" src={`/photos/${PHOTO[s.slug]}.webp`} alt="" width={760} height={740} />}
+          {PHOTO[s.slug] && <img className="lead__pic" src={`/photos/${PHOTO[s.slug]}.webp`} alt="" width={1400} height={933} />}
           <Crumbs lang={lang} trail={[[href(lang, '/services'), W[lang].services], [href(lang, `/services/${s.slug}`), t.name]]} />
           <h1>{en ? `${t.name}${/home/i.test(t.name) ? '' : ' at home'} in Lahore` : `لاہور میں ${/گھر/.test(t.name) ? '' : 'گھر پر '}${t.name}`}</h1>
           <p className="lead__price">{price ? <bdi>{price}</bdi> : priceOnRequest(lang)}</p>
@@ -346,19 +343,8 @@ export function ServicesPage({ lang }: { lang: Lang }) {
   const en = lang === 'en';
   return (
     <>
-      <PageHead lang={lang} trail={[[href(lang, '/services'), W[lang].services]]} title={en ? 'Care and tests we bring to your home' : 'دیکھ بھال اور ٹیسٹ، آپ کے گھر پر'} text={en ? 'Pick what the patient needs. Every page shows the price or tells you how to get it.' : 'مریض کی ضرورت چنیں۔ ہر صفحے پر ریٹ یا ریٹ لینے کا طریقہ لکھا ہے۔'} />
-      <div className="wrap index">
-        {(['staff', 'visit', 'test'] as const).map((g) => (
-          <section key={g}>
-            <h2>{g === 'staff' ? W[lang].staff : g === 'visit' ? W[lang].visits : W[lang].tests}</h2>
-            <ul>
-              {services.filter((s) => s.group === g).map((s) => (
-                <li key={s.slug}><a href={href(lang, `/services/${s.slug}`)}>{s[lang].name}</a><span>{priceOf(s.slug, lang) ?? (en ? 'Price on WhatsApp' : 'ریٹ واٹس ایپ پر')}</span></li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      <PageHead lang={lang} trail={[[href(lang, '/services'), W[lang].services]]} title={en ? 'Care and tests we bring to your home' : 'دیکھ بھال اور ٹیسٹ، آپ کے گھر پر'} text={en ? 'Pick what the patient needs. You can book all of it now, or open a card to read more.' : 'مریض کی ضرورت چنیں۔ سب کچھ ابھی بُک ہو سکتا ہے، یا تفصیل کے لیے کارڈ کھولیں۔'} />
+      <div className="wrap allserv"><h2 className="sr-only">{en ? 'All services' : 'تمام خدمات'}</h2><ServiceTiles lang={lang} /></div>
     </>
   );
 }

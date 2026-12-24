@@ -1,6 +1,6 @@
-import { Faq, Num, PHOTO, ShiftTable, Where, fromPrice, homeFaqs, href, words } from './pages';
-import { business, reviewTopics, reviews, shiftRates, tests, waLink, type Lang } from './facts';
-import { bySlug, services, shortPrice } from './services';
+import { Faq, Num, ShiftTable, Where, fromPrice, homeFaqs, href, words } from './pages';
+import { business, gallery, reviewTopics, reviews, shiftRates, tests, waLink, type Lang } from './facts';
+import { LINE, PHOTO, bySlug, services, shortPrice } from './services';
 
 export const WaIcon = ({ size = 20 }: { size?: number }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true">
@@ -49,47 +49,100 @@ export function Reviews({ lang }: { lang: Lang }) {
   );
 }
 
+// solo: the odd one out in a row of three, so it takes a full row on phones
+const TILES: { slug: string; tone: string; size: 'wide' | 'third' | 'short'; cut?: boolean; solo?: boolean }[] = [
+  { slug: 'registered-nurse', tone: 'blue', size: 'wide', cut: true },
+  { slug: 'patient-caretaker', tone: 'peach', size: 'wide' },
+  { slug: 'icu-nurse', tone: 'navy', size: 'third' },
+  { slug: 'elder-care', tone: 'butter', size: 'third' },
+  { slug: 'physiotherapy', tone: 'mint', size: 'third', solo: true },
+  { slug: 'tests', tone: 'sky', size: 'wide' },
+  { slug: 'injections-iv-drip', tone: 'green', size: 'wide' },
+  { slug: 'mother-baby-care', tone: 'rose', size: 'third' },
+  { slug: 'post-surgery-care', tone: 'sky', size: 'third' },
+  { slug: 'doctor-home-visit', tone: 'peach', size: 'third', solo: true },
+  { slug: 'wound-dressing', tone: 'mint', size: 'short' },
+  { slug: 'catheter-ng-tube-care', tone: 'butter', size: 'short' },
+];
+const TEST_BOOKING: Record<string, string> = { xray: 'Digital X-Ray', ecg: 'ECG', eeg: 'EEG', us: 'Ultrasound', doppler: 'Ultrasound Doppler', echo: 'Echocardiography', holter: 'Holter Monitoring' };
+
+function TestsTile({ lang }: { lang: Lang }) {
+  const en = lang === 'en';
+  return (
+    <li className="tone tone--sky tone--wide tone--tests">
+      <div className="tone__say">
+        <h3>{en ? 'Tests at home' : 'گھر پر ٹیسٹ'}</h3>
+        <p>{en ? 'The machine comes to the patient’s bed. Tap a test to book it.' : 'مشین مریض کے بستر تک آتی ہے۔ بُک کرنے کے لیے ٹیسٹ پر ٹیپ کریں۔'}</p>
+        <ul>{tests.map((t) => <li key={t.id}><BookButton lang={lang} service={TEST_BOOKING[t.id]} className="tone__test"><span>{t[lang]}<b>{fromPrice(t.from, lang)}</b></span><i>{en ? 'Book' : 'بُک کریں'}</i></BookButton></li>)}</ul>
+      </div>
+    </li>
+  );
+}
+
+/** Every bookable service as a coloured panel. */
+export function ServiceTiles({ lang }: { lang: Lang }) {
+  const en = lang === 'en';
+  return (
+    <ul className="tones">
+      {TILES.map((t) => {
+        if (t.slug === 'tests') return <TestsTile key="tests" lang={lang} />;
+        const s = bySlug(t.slug)!;
+        return (
+          <li key={t.slug} className={`tone tone--${t.tone} tone--${t.size} ${t.cut ? 'has-person' : ''} ${t.solo ? 'is-solo' : ''}`}>
+            <div className="tone__say">
+              <h3><a href={href(lang, `/services/${s.slug}`)}>{s[lang].name}</a></h3>
+              <p>{LINE[s.slug][lang]}</p>
+              <div className="tone__do"><BookButton lang={lang} service={s.booking} className="btn tone__btn">{en ? 'Book' : 'بُک کریں'}</BookButton><b>{shortPrice(s.booking, lang)}</b></div>
+            </div>
+            <div className="tone__pic">
+              {t.cut
+                ? <img src="/photos/nurse-stand.webp" alt="" width={760} height={1390} loading="lazy" />
+                : <img src={`/photos/${PHOTO[s.slug]}-s.webp`} srcSet={`/photos/${PHOTO[s.slug]}-s.webp 720w, /photos/${PHOTO[s.slug]}.webp 1400w`} sizes={t.size === 'wide' ? '(min-width: 60rem) 42vw, 90vw' : '(min-width: 60rem) 28vw, 46vw'} alt="" width={1400} height={933} loading="lazy" />}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function Home({ lang }: { lang: Lang }) {
   const en = lang === 'en';
   const h = (p: string) => href(lang, p);
   const w = words(lang);
-  const care = services.filter((s) => s.group !== 'test');
   const steps: [string, string][] = en
     ? [['Pick the care and a time', 'Free times are shown live, so there are no clashes.'], ['We confirm on WhatsApp', 'You hear the final price before anyone comes.'], ['We come to your home', 'Pay after you agree. Nothing is charged online.']]
     : [['خدمت اور وقت چنیں', 'خالی وقت سامنے نظر آتے ہیں، اس لیے ٹکراؤ نہیں ہوتا۔'], ['ہم واٹس ایپ پر تصدیق کرتے ہیں', 'کسی کے آنے سے پہلے آپ کو حتمی رقم بتا دی جاتی ہے۔'], ['ہم آپ کے گھر آتے ہیں', 'آن لائن کوئی رقم نہیں لی جاتی۔']];
   return (
     <>
       <section className="hero">
-        <picture>
-          <source media="(max-width: 48rem)" srcSet="/photos/hero-m.webp" />
-          <img className="hero__pic" src="/photos/hero.webp" alt={en ? 'A nurse treating a patient at home while the family looks on' : 'نرس گھر پر مریض کا علاج کرتے ہوئے، گھر والے ساتھ ہیں'} width={1920} height={1080} {...{ fetchpriority: 'high' }} />
-        </picture>
         <div className="wrap hero__in">
           <div className="hero__say">
-            <h1>{en ? 'Professional home nursing in Lahore, at your doorstep' : 'لاہور میں پیشہ ورانہ ہوم نرسنگ، آپ کی دہلیز پر'}</h1>
-            <p>{en ? 'Nurses, caretakers, physiotherapy, X\u2011ray and ECG at home. Book in a few taps and we confirm on WhatsApp.' : 'نرس، کیئر ٹیکر، فزیوتھراپی، ایکسرے اور ای سی جی گھر پر۔ چند ٹیپ میں بُک کریں، ہم واٹس ایپ پر تصدیق کریں گے۔'}</p>
+            <h1>{en ? 'Kind, professional nursing at\u00a0home in\u00a0Lahore' : 'لاہور میں گھر پر مہربان اور ماہر نرسنگ'}</h1>
+            <p>{en ? 'Nurses, caretakers, physiotherapy, X\u2011ray and ECG at your door. Pick a time and we confirm on WhatsApp.' : 'نرس، کیئر ٹیکر، فزیوتھراپی، ایکسرے اور ای سی جی آپ کے دروازے پر۔ وقت چنیں، ہم واٹس ایپ پر تصدیق کریں گے۔'}</p>
             <a className="hero__rate" href="#reviews"><Stars /><span><Num>{business.reviews.rating}</Num> {en ? `from ${business.reviews.count} Google reviews` : `گوگل پر ${business.reviews.count} ریویو`}</span></a>
           </div>
+          <img className="hero__pic" src="/photos/visit.webp" srcSet="/photos/visit-m.webp 800w, /photos/visit.webp 1500w" sizes="(min-width: 60rem) 50vw, 100vw" alt={en ? 'A smiling nurse checking an older man at home on his sofa' : 'مسکراتی نرس گھر پر ایک بزرگ کا معائنہ کرتے ہوئے'} width={1500} height={1000} {...{ fetchpriority: 'high' }} />
           <form className="quick" data-quick action={h('/book')}>
-            <h2>{en ? 'Book a visit' : 'وزٹ بُک کریں'}</h2>
-            <label>{en ? 'What do you need?' : 'کیا چاہیے؟'}
-              <select name="service" defaultValue="Registered Nurse">
+            <div className="quick__field">
+              <span id="q-care">{en ? 'What do you need?' : 'کیا چاہیے؟'}</span>
+              <select name="service" defaultValue="Registered Nurse" aria-labelledby="q-care" data-picker>
                 {(['staff', 'visit', 'test'] as const).map((g) => (
                   <optgroup key={g} label={g === 'staff' ? w.staff : g === 'visit' ? w.visits : w.tests}>
-                    {services.filter((s) => s.group === g).map((s) => <option key={s.slug} value={s.booking}>{s[lang].name}</option>)}
+                    {services.filter((s) => s.group === g).map((s) => <option key={s.slug} value={s.booking} data-note={shortPrice(s.booking, lang)}>{s[lang].name}</option>)}
                   </optgroup>
                 ))}
               </select>
-            </label>
-            <fieldset><legend>{en ? 'When?' : 'کب؟'}</legend>
-              <div className="quick__days">
-                <button type="button" className="chip" data-in="0" aria-pressed="true">{en ? 'Today' : 'آج'}</button>
-                <button type="button" className="chip" data-in="1" aria-pressed="false">{en ? 'Tomorrow' : 'کل'}</button>
-                <button type="button" className="chip" data-in="" aria-pressed="false">{en ? 'Later' : 'بعد میں'}</button>
+            </div>
+            <div className="quick__field" role="group" aria-labelledby="q-day">
+              <span id="q-day">{en ? 'When?' : 'کب؟'}</span>
+              <div className="seg">
+                <button type="button" data-in="0" aria-pressed="true">{en ? 'Today' : 'آج'}</button>
+                <button type="button" data-in="1" aria-pressed="false">{en ? 'Tomorrow' : 'کل'}</button>
+                <button type="button" data-in="" aria-pressed="false">{en ? 'Later' : 'بعد میں'}</button>
               </div>
-            </fieldset>
+            </div>
             <button className="btn btn--wa" type="submit">{en ? 'See free times' : 'خالی وقت دیکھیں'}</button>
-            <p>{en ? 'Or message us: ' : 'یا پیغام بھیجیں: '}<a href={waLink(en ? 'Hello Prime Shifa, I need care at home. My area is: ' : 'السلام علیکم پرائم شفا، مجھے گھر پر دیکھ بھال چاہیے۔ میرا علاقہ: ')}><Num>{business.phone.show}</Num></a></p>
           </form>
         </div>
       </section>
@@ -106,28 +159,11 @@ export function Home({ lang }: { lang: Lang }) {
       <section className="serv stack" id="services">
         <div className="wrap">
           <div className="serv__head">
-            <h2>{en ? 'Our home care services' : 'گھر پر ہماری خدمات'}</h2>
-            <p>{en ? 'Tap Book on the care you need, or open it to see what is included.' : 'اپنی ضرورت پر بُک کریں دبائیں، یا تفصیل دیکھنے کے لیے کھولیں۔'}</p>
+            <h2>{en ? 'What can we help with?' : 'ہم کس کام میں مدد کریں؟'}</h2>
+            <p>{en ? 'Everything here can be booked now. Open a card to read more.' : 'یہاں ہر خدمت ابھی بُک ہو سکتی ہے۔ مزید پڑھنے کے لیے کارڈ کھولیں۔'}</p>
           </div>
-          <ul className="cards">
-            {care.map((s) => (
-              <li key={s.slug} className={PHOTO[s.slug] ? '' : 'is-plain'}>
-                {PHOTO[s.slug] && <img src={`/photos/${PHOTO[s.slug]}.webp`} alt="" width={760} height={740} loading="lazy" />}
-                <div>
-                  <h3><a href={h(`/services/${s.slug}`)}>{s[lang].name}</a></h3>
-                  <p>{shortPrice(s.booking, lang)}</p>
-                  <BookButton lang={lang} service={s.booking} className="btn btn--light">{en ? 'Book' : 'بُک کریں'}</BookButton>
-                </div>
-              </li>
-            ))}
-            <li className="is-plain is-ask">
-              <div>
-                <h3>{en ? 'Not sure what you need?' : 'سمجھ نہیں آ رہا کیا چاہیے؟'}</h3>
-                <p>{en ? 'Tell us about the patient and we will suggest the right care.' : 'مریض کے بارے میں بتائیں، ہم صحیح خدمت بتا دیں گے۔'}</p>
-                <a className="btn btn--wa" href={waLink(en ? 'Hello Prime Shifa, please help me choose. The patient: ' : 'السلام علیکم پرائم شفا، مجھے مشورہ چاہیے۔ مریض: ')}><WaIcon /> {w.whatsapp}</a>
-              </div>
-            </li>
-          </ul>
+          <ServiceTiles lang={lang} />
+          <p className="serv__ask">{en ? 'Not sure what the patient needs?' : 'سمجھ نہیں آ رہا مریض کو کیا چاہیے؟'} <a className="link" href={waLink(en ? 'Hello Prime Shifa, please help me choose. The patient: ' : 'السلام علیکم پرائم شفا، مجھے مشورہ چاہیے۔ مریض: ')}>{en ? 'Ask us on WhatsApp' : 'واٹس ایپ پر ہم سے پوچھیں'}</a></p>
         </div>
       </section>
 
@@ -144,23 +180,27 @@ export function Home({ lang }: { lang: Lang }) {
         </div>
       </section>
 
-      <section className="testband stack">
-        <div className="wrap testband__in">
-          <img src="/photos/xray.webp" alt={en ? 'Chest X-ray' : 'سینے کا ایکسرے'} width={760} height={617} loading="lazy" />
-          <div>
-            <h2>{en ? 'Tests at home, no hospital trip' : 'ٹیسٹ گھر پر، ہسپتال جائے بغیر'}</h2>
-            <ul>
-              {tests.map((t) => (
-                <li key={t.id}>
-                  <a href={h(`/services/${t.slug}`)}>{t[lang]}</a>
-                  <span>{fromPrice(t.from, lang)}</span>
-                  <BookButton lang={lang} service={{ xray: 'Digital X-Ray', ecg: 'ECG', eeg: 'EEG', us: 'Ultrasound', doppler: 'Ultrasound Doppler', echo: 'Echocardiography', holter: 'Holter Monitoring' }[t.id]} className="chip">{en ? 'Book' : 'بُک کریں'}</BookButton>
-                </li>
-              ))}
-            </ul>
-            <p className="fine">{en ? 'X-ray and ECG depend on your area. The others need a specialist’s appointment.' : 'ایکسرے اور ای سی جی علاقے پر منحصر ہیں۔ باقی کے لیے اسپیشلسٹ کا وقت لینا ہوتا ہے۔'}</p>
-          </div>
+      <section className="gal stack" id="gallery">
+        <div className="wrap">
+          <div className="serv__head"><h2>{en ? 'Care at home looks like this' : 'گھر پر دیکھ بھال کچھ ایسی ہوتی ہے'}</h2></div>
+          <ul className="gal__grid">
+            {gallery.map((g, i) => (
+              <li key={g.file}>
+                <a href={`/photos/${g.file}.webp`} data-shot={i} data-service={g.service} data-caption={g[lang]}>
+                  <img src={`/photos/${g.file === 'visit' ? 'visit-m' : `${g.file}-s`}.webp`} srcSet={g.file === 'visit' ? undefined : `/photos/${g.file}-s.webp 720w, /photos/${g.file}.webp 1400w`} sizes="(min-width: 60rem) 45vw, 90vw" alt="" width={1400} height={933} loading="lazy" />
+                  <span>{g[lang]}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="fine">{en ? 'Pictures are for illustration.' : 'تصاویر صرف وضاحت کے لیے ہیں۔'}</p>
         </div>
+        <dialog className="shot" aria-label={en ? 'Photo' : 'تصویر'}>
+          <button type="button" className="shot__x" data-close aria-label={en ? 'Close' : 'بند کریں'}>×</button>
+          <img alt="" />
+          <div><p /><a className="btn btn--light" href={h('/book')} data-book-now="Registered Nurse">{en ? 'Book this care' : 'یہ خدمت بُک کریں'}</a>
+            <span><button type="button" data-step="-1" aria-label={en ? 'Previous photo' : 'پچھلی تصویر'}>‹</button><button type="button" data-step="1" aria-label={en ? 'Next photo' : 'اگلی تصویر'}>›</button></span></div>
+        </dialog>
       </section>
 
       <section className="plans stack">

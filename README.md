@@ -34,6 +34,12 @@ Everything comes from `src/site/facts.ts`: the pages, the price calculator, Goog
 Also update `priceDate` there, and check the prices written in sentences in `src/site/services.ts` and `src/site/guides.tsx`.
 Update the Google rating in `facts.ts` (`reviews`) when it changes.
 
+## Change the photos and gallery
+
+Put a large file and a small one (`name.webp`, about 1400 px wide, and `name-s.webp`, about 720 px) in `public/photos`.
+The gallery list is in `src/site/facts.ts`; the photo for each service is `PHOTO` in `src/site/services.ts`.
+The current people photos are free stock pictures (mostly Pexels). Replace them with your own when you have them.
+
 ## How the pages are built
 
 * `src/site/` is the public site. `npm run build` writes every page as finished HTML, so search engines and AI

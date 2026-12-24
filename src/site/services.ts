@@ -21,6 +21,26 @@ export type Service = {
   ur: Words;
 };
 
+/** Photo per service, in public/photos (a "-s" file next to each is the small size). */
+export const PHOTO: Record<string, string> = {
+  'icu-nurse': 'icu', 'registered-nurse': 'bp', 'patient-caretaker': 'caretaker', 'elder-care': 'elder', 'injections-iv-drip': 'drip', 'wound-dressing': 'wound', 'post-surgery-care': 'recovery',
+  physiotherapy: 'physio', 'mother-baby-care': 'baby', 'doctor-home-visit': 'doctor', 'x-ray-at-home': 'xray', 'ecg-holter-at-home': 'talk', 'catheter-ng-tube-care': 'chair',
+};
+/** One line under the name on the landing page. */
+export const LINE: Record<string, Record<Lang, string>> = {
+  'registered-nurse': { en: 'Medicines, injections, dressings and daily checks, on your doctor’s orders.', ur: 'دوائیں، انجکشن، پٹی اور روزانہ جانچ، ڈاکٹر کی ہدایت کے مطابق۔' },
+  'patient-caretaker': { en: 'Washing, meals, walking and company, so nobody is left alone.', ur: 'نہلانا، کھانا، چلنا اور ساتھ، تاکہ کوئی اکیلا نہ رہے۔' },
+  'icu-nurse': { en: 'For a ventilator, oxygen or a tracheostomy.', ur: 'وینٹی لیٹر، آکسیجن یا ٹریکیوسٹومی کے لیے۔' },
+  'elder-care': { en: 'Patient, respectful help for your parents.', ur: 'آپ کے والدین کے لیے صبر اور احترام سے مدد۔' },
+  physiotherapy: { en: 'After a stroke, surgery or a fracture.', ur: 'فالج، آپریشن یا فریکچر کے بعد۔' },
+  'injections-iv-drip': { en: 'One visit from a nurse, with your doctor’s prescription.', ur: 'ڈاکٹر کے نسخے پر نرس کی ایک وزٹ۔' },
+  'mother-baby-care': { en: 'A helping hand in the first weeks.', ur: 'پہلے چند ہفتوں میں مدد کا ہاتھ۔' },
+  'post-surgery-care': { en: 'Dressings, medicines and safe first steps.', ur: 'پٹی، دوائیں اور محفوظ پہلے قدم۔' },
+  'doctor-home-visit': { en: 'For patients who can’t travel to a clinic.', ur: 'ان مریضوں کے لیے جو کلینک نہیں جا سکتے۔' },
+  'wound-dressing': { en: 'Clean dressings, and stitches out on time.', ur: 'صاف پٹی، اور وقت پر ٹانکے کھولنا۔' },
+  'catheter-ng-tube-care': { en: 'Changed and checked by a nurse at home.', ur: 'گھر پر نرس بدلتی اور چیک کرتی ہے۔' },
+};
+
 const askEn = 'The rate depends on the care needed. We confirm it on WhatsApp before the visit.';
 const askUr = 'ریٹ ضرورت کے مطابق ہوتا ہے۔ ہم وزٹ سے پہلے واٹس ایپ پر بتا دیتے ہیں۔';
 

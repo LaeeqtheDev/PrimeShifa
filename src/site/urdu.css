@@ -7,5 +7,7 @@ html:lang(ur) .ask__line { line-height: 2.2; letter-spacing: 0; }
 html:lang(ur) .ask select { padding-block: 0.35em 0.1em; line-height: 2; }
 html:lang(ur) .where__areas { font-size: clamp(1.25rem, 2.6vw, 1.875rem); }
 html:lang(ur) .top__lang, html:lang(ur) blockquote { font-family: 'Sora Variable', sans-serif; line-height: 1.4; }
-html:lang(ur) :is(.cards h3, .cards p, .facts b, .facts span, .book__say b, .rev__topics li, .chip, .quick select, .quick label, .bar) { line-height: 2; }
-html:lang(ur) .quick select { padding-block: 0; line-height: 2.6; }
+html:lang(ur) :is(.tone h3, .tone p, .tone b, .facts b, .facts span, .book__say b, .rev__topics li, .chip, .bar, .seg button, .pk__btn, .pk__opt, .pk__head, .gal a span, .shot p, .quick__field > span, .count output) { line-height: 2; letter-spacing: 0; }
+html:lang(ur) .tone h3 { font-size: 1.375rem; }
+html:lang(ur) .tone--wide h3 { font-size: clamp(1.75rem, 3.4vw, 2.75rem); }
+html:lang(ur) .hero h1 { line-height: 1.75; letter-spacing: 0; }
